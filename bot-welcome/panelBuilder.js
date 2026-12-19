@@ -104,4 +104,54 @@ module.exports = (client, db, buildTemplatePayload) => {
       if (d.threadName) await msg.startThread({ name: d.threadName }).catch(() => {});
       return i.update({ content: `✅ Đã gửi bảng thành công sang ${ch}!`, components: [] });
     }
+    if (i.isButton() && i.customId === 'pb_edit') {
+      const m = new ModalBuilder().setCustomId('pb_m_edit').setTitle('Sửa Nội Dung Bảng');
+      m.addComponents(
+        new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('t').setLabel('Tiêu đề').setStyle(TextInputStyle.Short)),
+        new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('d').setLabel('Nội dung chính').setStyle(TextInputStyle.Paragraph))
+      );
+      return i.showModal(m);
+    }
+    if (i.isModalSubmit() && i.customId === 'pb_m_edit') {
+      const d = getDraft(i.user.id);
+      d.title = i.fields.getTextInputValue('t');
+      d.description = i.fields.getTextInputValue('d');
+      return i.reply(renderPanel(i.user.id));
+    }
+    if (i.isButton() && i.customId === 'pb_addrole') {
+      const rMenu = new RoleSelectMenuBuilder().setCustomId('pb_pickrole').setPlaceholder('Chọn Role muốn gắn...');
+      return i.reply({ content: 'Chọn Role:', components: [new ActionRowBuilder().addComponents(rMenu)], ephemeral: true });
+    }
+    if (i.isRoleSelectMenu() && i.customId === 'pb_pickrole') {
+      const rid = i.values[0];
+      const role = i.guild.roles.cache.get(rid);
+      getDraft(i.user.id).roleBtns.push({ roleId: rid, label: role.name, style: 'Secondary' });
+      return i.update({ content: `✅ Đã thêm nút cho role **${role.name}**!`, components: [] });
+    }
+    if (i.isButton() && i.customId.startsWith('pb_role_')) {
+      const rid = i.customId.replace('pb_role_', '');
+      const has = i.member.roles.cache.has(rid);
+      await (has ? i.member.roles.remove(rid) : i.member.roles.add(rid)).catch(() => {});
+      return i.reply({ content: has ? `➖ Đã gỡ <@&${rid}>.` : `➕ Đã nhận <@&${rid}>!`, ephemeral: true });
+    }
+    if (i.isButton() && i.customId === 'pb_addmenu') {
+      const m = new ModalBuilder().setCustomId('pb_m_menu').setTitle('Thêm Mục Vào Menu');
+      m.addComponents(
+        new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('lbl').setLabel('Tên mục hiển thị').setStyle(TextInputStyle.Short)),
+        new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('info').setLabel('Nội dung khi bấm vào mục này').setStyle(TextInputStyle.Paragraph))
+      );
+      return i.showModal(m);
+    }
+    if (i.isModalSubmit() && i.customId === 'pb_m_menu') {
+      getDraft(i.user.id).menuOpts.push({ label: i.fields.getTextInputValue('lbl'), info: i.fields.getTextInputValue('info') });
+      return i.reply(renderPanel(i.user.id));
+    }
+    if (i.isStringSelectMenu() && i.customId.startsWith('pb_menu_')) {
+      const panel = sentPanels.get(i.customId.replace('pb_menu_', ''));
+      const opt = panel?.menuOpts[Number(i.values[0])];
+      if (!opt) return i.reply({ content: '⚠️ Bảng này đã cũ, hãy tạo lại!', ephemeral: true });
+      return i.reply({ content: `**${opt.label}**\n${opt.info}`, ephemeral: true });
+    }
+  });
+};
 
