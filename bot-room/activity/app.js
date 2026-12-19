@@ -2,7 +2,7 @@ import { DiscordSDK } from 'https://esm.sh/@discord/embedded-app-sdk@1.4.0';
 
 const socket = io();
 let channelId = new URLSearchParams(window.location.search).get('room') || '';
-let currentUser = { id: '', username: 'Thành viên', avatar: 'https://discordapp.com' };
+let currentUser = { id: '', username: 'Thành viên', avatar: 'https://cdn.discordapp.com/embed/avatars/0.png'' };
 let currentTrack = null;
 let ytPlayer = null;
 let ytReady = false;
@@ -72,7 +72,7 @@ function renderTrackList(containerId, tracks) {
     .map(
       (t) => `
       <div class="track-item" onclick="playFromList('${t.uri.replace(/'/g, "\\'")}')">
-        <img src="${t.artworkUrl || 'https://discordapp.com'}" />
+        <img src="${t.artworkUrl || 'https://cdn.discordapp.com/embed/avatars/0.png''}" />
         <div class="track-item-meta">
           <div class="track-item-title">${t.title}</div>
           <div class="track-item-sub">${t.author}</div>
@@ -85,7 +85,7 @@ function renderTrackList(containerId, tracks) {
 
 function updateNowPlaying(track) {
   currentTrack = track;
-  const cover = track?.artworkUrl || 'https://discordapp.com';
+  const cover = track?.artworkUrl || 'https://cdn.discordapp.com/embed/avatars/0.png'';
   const title = track?.title || 'Chưa có bài hát nào';
   const author = track ? `${track.author} • ${track.requesterName}` : 'Chọn Search để thêm bài';
 
@@ -260,8 +260,8 @@ async function initActivity() {
           id: auth.user.id,
           username: auth.user.global_name || auth.user.username,
 avatar: auth.user.avatar
-? https://discordapp.com{auth.user.id}/${auth.user.avatar}.png
-: 'discordapp.com'
+? https://cdn.discordapp.com/avatars/${auth.user.id}/${auth.user.avatar}.png
+: 'https://cdn.discordapp.com/embed/avatars/0.png'
 };
 }
 }
