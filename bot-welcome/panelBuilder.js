@@ -64,6 +64,7 @@ module.exports = (client, db, buildTemplatePayload) => {
       new ButtonBuilder().setCustomId('pb_addrole').setLabel('➕ Thêm Nút Role').setStyle(ButtonStyle.Success),
       new ButtonBuilder().setCustomId('pb_addmenu').setLabel('📋 Thêm Mục Menu').setStyle(ButtonStyle.Success),
       new ButtonBuilder().setCustomId('pb_send').setLabel('🚀 Gửi Bảng').setStyle(ButtonStyle.Danger)
+    );
    const r2 = new ActionRowBuilder().addComponents(
   new ButtonBuilder().setCustomId('pb_media').setLabel('🖼 Màu & Ảnh').setStyle(ButtonStyle.Primary),
   new ButtonBuilder().setCustomId('pb_mode').setLabel('🔄 Embed / V2').setStyle(ButtonStyle.Secondary),
@@ -73,7 +74,6 @@ module.exports = (client, db, buildTemplatePayload) => {
 const r3 = new ActionRowBuilder().addComponents(
   new ButtonBuilder().setCustomId('pb_thread').setLabel('💬 Tạo Chủ Đề').setStyle(ButtonStyle.Secondary),
   new ButtonBuilder().setCustomId('pb_prev').setLabel('👁 Xem Trước').setStyle(ButtonStyle.Secondary)
-);
     );
     return { content: `**🛠 Thiết Kế Bảng Thông Tin**\n${info}`,  components: [r1, r2, r3], ephemeral: true };
   };
