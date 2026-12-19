@@ -52,30 +52,15 @@ module.exports = (client, db, buildTemplatePayload) => {
         );
       rows.push(new ActionRowBuilder().addComponents(menu));
     }
-    return rows;
-  };
+  const sentPanels = new Map();
 
-function buildPanelRows(draft, panelId) {
-  const rows = [];
-  if (draft.roleBtns.length > 0) {
-    const btnRow = new ActionRowBuilder();
-    draft.roleBtns.slice(0, 5).forEach((b) => {
-      const btn = new ButtonBuilder().setCustomId(`pbr_${b.roleId}`).setLabel(b.label).setStyle(b.style || ButtonStyle.Secondary);
-      if (b.emoji) btn.setEmoji(b.emoji);
-      btnRow.addComponents(btn);
-    });
-    rows.push(btnRow);
-  }
-  if (draft.menuOpts.length > 0) {
-    const menu = new StringSelectMenuBuilder()
-      .setCustomId(`pbm_${panelId}`)
-      .setPlaceholder(draft.menuPlaceholder || 'Chọn một mục bên dưới...')
-      .addOptions(draft.menuOpts.slice(0, 25).map((o, i) => ({
-        label: o.label,
-        description: o.description || undefined,
-        value: String(i),
-      })));
-    rows.push(new ActionRowBuilder().addComponents(menu));
-  }
-  return rows;
-}
+  client.once('ready', async () => {
+    try {
+      await client.application.commands.create(
+        new SlashCommandBuilder()
+          .setName('tao-bang')
+          .setDescription('Tạo bảng Embed / V2 kèm nút Role, Menu và Chủ đề')
+          .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+      );
+    } catch {}
+  });
