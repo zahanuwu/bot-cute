@@ -102,7 +102,7 @@ function startWebServer(client) {
       if (!node) return res.json({ tracks: [] });
 
       const isUrl = /^https?:\/\//i.test(q);
-      const result = await node.search({ query: isUrl ? q : `ytsearch:${q}` }, null);
+`      const result = await node.search({ query: isUrl ? q : ``ytsearch:${q}` }, null);
       const tracks = (result?.tracks || []).slice(0, 15).map((t) => ({
         title: t.info.title,
         author: t.info.author,
