@@ -235,7 +235,7 @@ async function handleMemberJoin(member, isTest = false) {
   if (!isTest) {
     const dmEmbed = new EmbedBuilder()
       .setColor(dominantColor)
-      .setTitle(`👋 Xin chào ${member.user.username}!`)
+      .send(`👋 **${member.user.tag}** vừa rời khỏi server. Hiện còn **${member.guild.memberCount}** thành viên.`)
       .setDescription(
         `Cảm ơn bạn đã tham gia **${member.guild.name}**.\n` +
         (cfg.useCaptcha
