@@ -84,7 +84,7 @@ async function generateWelcomeCard(member, options = {}) {
 
     ctx.fillStyle = '#d1d5db';
     ctx.font = '21px sans-serif';
-    ctx.fillText(`Thành viên thứ #${member.guild.memberCount} • ${member.guild.name}`, 265, 198);
+    ctx.fillText('Thành viên thứ #' + member.guild.memberCount + ' • ' + member.guild.name, 265, 198);
 
     let badgeX = 265;
     ctx.font = 'bold 14px sans-serif';
