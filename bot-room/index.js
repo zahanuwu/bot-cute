@@ -864,7 +864,7 @@ if (interaction.customId === 'modal_bio') {
 const bio = interaction.fields.getTextInputValue('input_bio').trim();
 room.bio = bio;
 saveDB();
-const pinMsg = await channel.send(📌 **Nội quy / Ghi chú phòng:** ${bio});
+const pinMsg = await channel.send(`📌 **Nội quy / Ghi chú phòng:** ${bio}`);
 await pinMsg.pin().catch(() => {});
 return interaction.reply({ content: '📌 Đã ghim ghi chú lên đầu phòng!', ephemeral: true });
 }
@@ -879,7 +879,7 @@ const opts = interaction.fields
 const emojis = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
 const desc = opts.map((o, i) => `${emojis[i]} ${o}`).join('\n');
 const pollMsg = await channel.send({
-embeds: [new EmbedBuilder().setColor('#5865F2').setTitle(📊 Bình chọn: ${q}).setDescription(desc)]
+embeds: [new EmbedBuilder().setColor('#5865F2').setTitle(`📊 Bình chọn: ${q}`).setDescription(desc)]
 });
 for (let i = 0; i < opts.length; i++) await pollMsg.react(emojis[i]).catch(() => {});
 return interaction.reply({ content: '📊 Đã tạo bình chọn!', ephemeral: true });
