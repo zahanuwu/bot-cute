@@ -235,7 +235,7 @@ async function handleMemberJoin(member, isTest = false) {
   if (!isTest) {
     const dmEmbed = new EmbedBuilder()
       .setColor(dominantColor)
-      .send("👋 **" + member.user.tag + "** vừa rời khỏi server. Hiện còn **" + member.guild.memberCount + "** thành viên.")
+            .setTitle("👋 Xin chào " + member.user.username + "!")
       .setDescription(
         `Cảm ơn bạn đã tham gia **${member.guild.name}**.\n` +
         (cfg.useCaptcha
@@ -259,19 +259,20 @@ db.saveMemberHistory(member.guild.id, member.id, currentRoles);
 const welcomeChannel = member.guild.channels.cache.get(cfg.welcomeChannelId);
 if (welcomeChannel) {
 await welcomeChannel
-.send(👋 **${member.user.tag}** vừa rời khỏi server. Hiện còn **${member.guild.memberCount}** thành viên.)
+      .send("👋 **" + member.user.tag + "** vừa rời khỏi server. Hiện còn **" + member.guild.memberCount + "** thành viên.")
 .catch(() => {});
 }
 const surveyEmbed = new EmbedBuilder()
 .setColor('#ffa502')
-.setTitle(😢 Tạm biệt bạn từ ${member.guild.name})
-.setDescription('Chúng mình rất tiếc khi thấy bạn rời đi. Bạn có thể chia sẻ nhanh lý do để tụi mình cải thiện tốt hơn không? (Phản hồi hoàn toàn ẩn danh)');
-const surveyRow = new ActionRowBuilder().addComponents(
-new ButtonBuilder().setCustomId(exit_${member.guild.id}_hetnhucau).setLabel('Hết nhu cầu').setStyle(ButtonStyle.Secondary),
-new ButtonBuilder().setCustomId(exit_${member.guild.id}_giacao).setLabel('Giá chưa phù hợp').setStyle(ButtonStyle.Secondary),
-new ButtonBuilder().setCustomId(exit_${member.guild.id}_ittươngtac).setLabel('Ít tương tác').setStyle(ButtonStyle.Secondary),
-new ButtonBuilder().setCustomId(exit_${member.guild.id}_bamnham).setLabel('Bấm nhầm').setStyle(ButtonStyle.Secondary)
-);
+    .setTitle("😢 Tạm biệt bạn từ " + member.guild.name)
+    .setDescription('Chúng mình rất tiếc khi thấy bạn rời đi. Bạn có thể chia sẻ nhanh lý do để tụi mình cải thiện tốt hơn không?');
+
+  const surveyRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("exit_" + member.guild.id + "_hetnhucau").setLabel('Hết nhu cầu').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("exit_" + member.guild.id + "_giacao").setLabel('Giá chưa phù hợp').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("exit_" + member.guild.id + "_ittươngtac").setLabel('Ít tương tác').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("exit_" + member.guild.id + "_bamnham").setLabel('Bấm nhầm').setStyle(ButtonStyle.Secondary)
+  );
 await member.send({ embeds: [surveyEmbed], components: [surveyRow] }).catch(() => {});
 });
 client.on('interactionCreate', async (interaction) => {
@@ -331,10 +332,10 @@ const roleId = customId.split('_')[1];
 const member = interaction.member;
 if (member.roles.cache.has(roleId)) {
 await member.roles.remove(roleId).catch(() => {});
-return interaction.reply({ content: ➖ Đã gỡ vai trò <@&${roleId}>., ephemeral: true });
-} else {
-await member.roles.add(roleId).catch(() => {});
-return interaction.reply({ content: ➕ Đã nhận vai trò <@&${roleId}>!, ephemeral: true });
+        return interaction.reply({ content: "➖ Đã gỡ vai trò <@&" + roleId + ">.", ephemeral: true });
+      } else {
+        await member.roles.add(roleId).catch(() => {});
+        return interaction.reply({ content: "➕ Đã nhận vai trò <@&" + roleId + ">!", ephemeral: true });
 }
 }
 if (customId.startsWith('exit_')) {
@@ -353,7 +354,7 @@ if (logChannel) {
 const surveyLog = new EmbedBuilder()
 .setColor('#eccc68')
 .setTitle('📊 Phản Hồi Lý Do Rời Server (Ẩn Danh)')
-.setDescription(• **Lý do được chọn:** \${reasonMap[reasonCode] || reasonCode}``)
+            .setDescription("• **Lý do được chọn:** `" + (reasonMap[reasonCode] || reasonCode) + "`")
 .setTimestamp();
 await logChannel.send({ embeds: [surveyLog] }).catch(() => {});
 }
