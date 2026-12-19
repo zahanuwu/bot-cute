@@ -216,7 +216,7 @@ function buildModernPlayerV2(player) {
   const pos = player.position || 0;
   const dur = track.info.duration || 0;
   const requester = track.requester;
-  const artwork = track.info.artworkUrl || 'https://cdn.discordapp.com/embed/avatars/0.png'';
+  const artwork = track.info.artworkUrl || 'https://cdn.discordapp.com/embed/avatars/0.png';
   const loopIcon = player.repeatMode === 'track' ? '🔂' : player.repeatMode === 'queue' ? '🔁' : '➡️';
 
   const headerSection = new SectionBuilder()
@@ -387,7 +387,7 @@ startWebServer(client);
 // Đăng ký 4 lệnh Slash: /setup, /voice, /join, /topvoice
 const commands = [
 new SlashCommandBuilder()
-.setName('setup')
+.setName('setup-room')
 .setDescription('Tự động tạo Category và kênh gốc Bấm để tạo phòng')
 .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator),
 new SlashCommandBuilder()
@@ -401,7 +401,7 @@ new SlashCommandBuilder()
 .setName('topvoice')
 .setDescription('Xem bảng xếp hạng thời gian treo phòng thoại')
 ];
-await client.application.commands.set(commands);
+for(const c of commands){await client.application.commands.create(c);}
 // Khôi phục & dọn dẹp phòng tạm thời nếu bot vừa restart
 for (const [channelId, roomData] of Object.entries(db.activeRooms)) {
 const ch = client.channels.cache.get(channelId);
@@ -589,7 +589,7 @@ content: 👑 Chủ phòng cũ đã rời đi, quyền chủ phòng tự động
 client.on(Events.InteractionCreate, async (interaction) => {
 // --- 1. LỆNH SLASH ---
 if (interaction.isChatInputCommand()) {
-if (interaction.commandName === 'setup') {
+if (interaction.commandName === 'setup-room') {
 await interaction.deferReply({ ephemeral: true });
 const category = await interaction.guild.channels.create({
 name: '🍵・PHÒNG THOẠI RIÊNG',
