@@ -199,6 +199,10 @@ new SlashCommandBuilder()
 .setName('test-welcome')
 .setDescription('Chạy thử giao diện Welcome hiện tại')
 .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+    new SlashCommandBuilder()
+      .setName('tao-bang')
+      .setDescription('Tạo bảng Embed / V2 kèm nút Role và Menu')
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 ];
 
   try {
