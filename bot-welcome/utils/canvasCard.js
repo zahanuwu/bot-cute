@@ -27,7 +27,7 @@ async function getDominantColor(avatarUrl) {
 }
 
 async function generateWelcomeCard(member, options = {}) {
-  const { bannerUrl, isAnimated = true, isReturning = false } = options;
+    const { bannerUrl, isAnimated = true, isReturning = false, effectType = 'snow' } = options;
   const width = 850;
   const height = 320;
 
@@ -64,12 +64,25 @@ async function generateWelcomeCard(member, options = {}) {
     ctx.fill();
 
     if (isAnimated) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
       for (const flake of snowflakes) {
-        ctx.beginPath();
-        ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
-        ctx.fill();
-        flake.y += flake.speed;
+        if (effectType === 'sakura') {
+          ctx.save();
+          ctx.translate(flake.x, flake.y);
+          ctx.rotate(flake.angle || 0);
+          ctx.fillStyle = 'rgba(255, 183, 197, 0.85)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, flake.r * 1.8, flake.r * 1.1, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          flake.x += Math.sin(flake.angle || 0) * 1.5;
+          flake.angle = (flake.angle || 0) + 0.08;
+        } else {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+          ctx.beginPath();
+          ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        flake.y += flake. speed;
         if (flake.y > height) flake.y = 0;
       }
     }
@@ -129,6 +142,7 @@ async function generateWelcomeCard(member, options = {}) {
       y: Math.random() * height,
       r: Math.random() * 2.5 + 1,
       speed: Math.random() * 6 + 4,
+      angle: Math.random() * 6,
     }));
 
     for (let i = 0; i < totalFrames; i++) {
