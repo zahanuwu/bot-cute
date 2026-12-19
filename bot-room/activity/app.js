@@ -1,4 +1,4 @@
-import { DiscordSDK } from 'https://esm.sh';
+import { DiscordSDK } from 'https://esm.sh/@discord/embedded-app-sdk@1.4.0';
 
 const socket = io();
 let channelId = new URLSearchParams(window.location.search).get('room') || '';
