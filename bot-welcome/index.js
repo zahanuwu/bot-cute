@@ -369,7 +369,7 @@ const action = parts[1];
 const key = parts[2];
 const cfg = db.getGuildConfig(interaction.guild.id);
 const tpl = cfg[key];
-const m = new ModalBuilder().setCustomId('sub' + action + '_' + key).setTitle('Chỉnh Sửa Giao Diện Tin Nhắn');
+const m = new ModalBuilder().setCustomId('sub_' + action + '_' + key).setTitle('Chỉnh Sửa Giao Diện Tin Nhắn');
 if (action === 'basic') {
 m.addComponents(
 new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('title').setLabel('Tiêu đề').setStyle(TextInputStyle.Short).setValue(tpl.title || '').setRequired(false)),
@@ -483,8 +483,8 @@ tpl.title = interaction.fields.getTextInputValue('title');
 tpl.description = interaction.fields.getTextInputValue('desc');
 } else if (action === 'media') {
 tpl.color = interaction.fields.getTextInputValue('color') || '#5865F2';
-tpl.imageUrl = interaction.fields.getTextInputValue('img').trim();
-tpl.thumbnailUrl = interaction.fields.getTextInputValue('thumb').trim();
+tpl.imageUrl = (interaction.fields.getTextInputValue('img') || '').trim();
+tpl.thumbnailUrl = (interaction.fields.getTextInputValue('thumb') || '').trim()
 tpl.footerText = interaction.fields.getTextInputValue('footer');
 } else if (action === 'addtxt') {
 const txt = interaction.fields.getTextInputValue('txt');
