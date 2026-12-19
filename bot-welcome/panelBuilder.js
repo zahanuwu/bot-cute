@@ -52,6 +52,8 @@ module.exports = (client, db, buildTemplatePayload) => {
         );
       rows.push(new ActionRowBuilder().addComponents(menu));
     }
+        return rows;
+  };
   const sentPanels = new Map();
 
   client.once('ready', async () => {
@@ -64,3 +66,42 @@ module.exports = (client, db, buildTemplatePayload) => {
       );
     } catch {}
   });
+  const renderPanel = (uid) => {
+    const d = getDraft(uid);
+    const info = `Chế độ: ${d.mode.toUpperCase()} | Nút Role: ${d.roleBtns.length} | Mục Menu: ${d.menuOpts.length}`;
+    const r1 = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('pb_edit').setLabel('✏ Sửa Nội Dung').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId('pb_addrole').setLabel('➕ Thêm Nút Role').setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId('pb_addmenu').setLabel('📋 Thêm Mục Menu').setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId('pb_send').setLabel('🚀 Gửi Bảng').setStyle(ButtonStyle.Danger)
+    );
+    return { content: `**🛠 Thiết Kế Bảng Thông Tin**\n${info}`, components: [r1], ephemeral: true };
+  };
+    client.on('interactionCreate', async (i) => {
+    if (i.isChatInputCommand() && i.commandName === 'tao-bang') {
+      return i.reply(renderPanel(i.user.id));
+    }
+
+    if (i.isButton() && i.customId === 'pb_send') {
+      const chMenu = new ChannelSelectMenuBuilder()
+        .setCustomId('pb_sendto')
+        .setPlaceholder('👉 Chọn kênh muốn gửi bảng này...')
+        .addChannelTypes(ChannelType.GuildText);
+      return i.reply({
+        content: 'Chọn kênh bên dưới để đăng bảng:',
+        components: [new ActionRowBuilder().addComponents(chMenu)],
+        ephemeral: true,
+      });
+    }
+
+    if (i.isChannelSelectMenu() && i.customId === 'pb_sendto') {
+      const ch = i.guild.channels.cache.get(i.values[0]);
+      const d = getDraft(i.user.id);
+      const pid = String(Date.now());
+      sentPanels.set(pid, JSON.parse(JSON.stringify(d)));
+      const payload = buildTemplatePayload(d, i.member, [], buildRows(d, pid));
+      const msg = await ch.send(payload);
+      if (d.threadName) await msg.startThread({ name: d.threadName }).catch(() => {});
+      return i.update({ content: `✅ Đã gửi bảng thành công sang ${ch}!`, components: [] });
+    }
+
