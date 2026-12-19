@@ -216,7 +216,7 @@ function buildModernPlayerV2(player) {
   const pos = player.position || 0;
   const dur = track.info.duration || 0;
   const requester = track.requester;
-  const artwork = track.info.artworkUrl || 'https://discordapp.com';
+  const artwork = track.info.artworkUrl || 'https://cdn.discordapp.com/embed/avatars/0.png'';
   const loopIcon = player.repeatMode === 'track' ? '🔂' : player.repeatMode === 'queue' ? '🔁' : '➡️';
 
   const headerSection = new SectionBuilder()
@@ -810,7 +810,7 @@ volume: 85
 });
 }
 if (!player.connected) await player.connect();
-const isUrl = /^https?:///i.test(query);
+const isUrl = /^https?:\\/\\//i.test(query);
 const res = await player.search({ query: isUrl ? query : ytsearch:${query} }, interaction.user);
 if (!res || !res.tracks.length) {
 return interaction.editReply('❌ Không tìm thấy bài hát hoặc video YouTube/Spotify phù hợp!');
