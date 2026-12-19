@@ -1264,4 +1264,3 @@ return interaction.update({ content: ✅ Đã **CHO PHÉP** role **${role.name}*
 });
 client.login(process.env.DISCORD_TOKEN);
 
-
