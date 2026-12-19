@@ -60,7 +60,7 @@ function buildTemplatePayload(tpl, member, extraFiles = [], extraRows = []) {
 const fill = (s) => parsePlaceholders(s || '', member);
 if (tpl.mode === 'v2') {
 const box = new ContainerBuilder().setAccentColor(parseInt((tpl.color || '#5865F2').replace('#', ''), 16));
-if (tpl.title) box.addTextDisplayComponents(new TextDisplayBuilder().setContent(## ${fill(tpl.title)}));
+if (tpl.title) box.addTextDisplayComponents(new TextDisplayBuilder().setContent('## ' + fill(tpl.title)));
 if (tpl.description) box.addTextDisplayComponents(new TextDisplayBuilder().setContent(fill(tpl.description)));
 for (const blk of tpl.blocks || []) {
 if (blk.type === 'text') {
@@ -72,7 +72,7 @@ const sep = new SeparatorBuilder()
 box.addSeparatorComponents(sep);
 }
 }
-if (tpl.footerText) box.addTextDisplayComponents(new TextDisplayBuilder().setContent(-# ${fill(tpl.footerText)}));
+if (tpl.footerText) box.addTextDisplayComponents(new TextDisplayBuilder().setContent('-# ' + fill(tpl.footerText)));
 return { components: [box, ...extraRows], files: extraFiles, flags: MessageFlags.IsComponentsV2 };
 }
 const emb = new EmbedBuilder()
