@@ -21,6 +21,8 @@ TextDisplayBuilder,
 SeparatorBuilder,
 SeparatorSpacingSize,
 MessageFlags,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
 } = require('discord.js');
 const http = require('http');
 require('dotenv').config();
@@ -72,6 +74,7 @@ const sep = new SeparatorBuilder()
 box.addSeparatorComponents(sep);
 }
 }
+if (tpl.imageUrl) box.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(tpl.imageUrl)));
 if (tpl.footerText) box.addTextDisplayComponents(new TextDisplayBuilder().setContent('-# ' + fill(tpl.footerText)));
 return { components: [box, ...extraRows], files: extraFiles, flags: MessageFlags.IsComponentsV2 };
 }
@@ -291,7 +294,7 @@ const currentRoles = member.roles.cache
 .filter((r) => r.id !== member.guild.id && !r.managed)
 .map((r) => r.id);
 db.saveMemberHistory(member.guild.id, member.id, currentRoles);
-const gbChannel = member.guild.channels.cache.get(cfg.goodbyeChannelId || cfg.welcomeChannelId);
+const gbChannel = cfg.goodbyeChannelId ? member.guild.channels.cache.get(cfg.goodbyeChannelId) : null;
 if (gbChannel) {
 const gbPayload = buildTemplatePayload(cfg.goodbyeMsg, member, [], []);
 await gbChannel.send(gbPayload).catch(() => {});
