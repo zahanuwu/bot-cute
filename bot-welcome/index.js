@@ -12,6 +12,15 @@ const {
   PermissionFlagsBits,
   REST,
   Routes,
+  StringSelectMenuBuilder,
+ChannelSelectMenuBuilder,
+RoleSelectMenuBuilder,
+ChannelType,
+ContainerBuilder,
+TextDisplayBuilder,
+SeparatorBuilder,
+SeparatorSpacingSize,
+MessageFlags,
 } = require('discord.js');
 const http = require('http');
 require('dotenv').config();
@@ -60,31 +69,16 @@ client.once('ready', async () => {
     }
   }
 
-  const commands = [
-    new SlashCommandBuilder()
-      .setName('setup-welcome')
-      .setDescription('Cấu hình toàn bộ hệ thống Welcome Bot')
-      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-      .addChannelOption((o) => o.setName('welcome_channel').setDescription('Kênh gửi Welcome').setRequired(true))
-      .addChannelOption((o) => o.setName('log_channel').setDescription('Kênh nhận Log lọc clone & Exit Survey').setRequired(true))
-      .addRoleOption((o) => o.setName('member_role').setDescription('Role thành viên chính thức').setRequired(true))
-      .addRoleOption((o) => o.setName('bot_role').setDescription('Role tự động cấp cho Bot').setRequired(false))
-      .addRoleOption((o) => o.setName('self_role_1').setDescription('Role tự chọn 1').setRequired(false))
-      .addRoleOption((o) => o.setName('self_role_2').setDescription('Role tự chọn 2').setRequired(false))
-      .addChannelOption((o) => o.setName('rules_channel').setDescription('Kênh Nội quy (nút bấm)').setRequired(false))
-      .addChannelOption((o) => o.setName('ticket_channel').setDescription('Kênh Bảng giá / Ticket (nút bấm)').setRequired(false))
-      .addStringOption((o) => o.setName('nick_prefix').setDescription('Tiền tố biệt danh (VD: ✦ )').setRequired(false))
-      .addIntegerOption((o) => o.setName('min_account_days').setDescription('Số ngày tuổi tài khoản tối thiểu chống clone').setRequired(false))
-      .addBooleanOption((o) => o.setName('use_captcha').setDescription('Bật xác minh Captcha trước khi cấp Role?').setRequired(false))
-      .addBooleanOption((o) => o.setName('animated_gif').setDescription('Dùng thẻ ảnh động GIF thay vì PNG?').setRequired(false))
-      .addStringOption((o) => o.setName('banner_url').setDescription('Link ảnh nền Welcome Card').setRequired(false))
-      .addStringOption((o) => o.setName('custom_message').setDescription('Nội dung chào ({user}, {server}, {memberCount})').setRequired(false)),
-
-    new SlashCommandBuilder()
-      .setName('test-welcome')
-      .setDescription('Chạy thử giao diện Welcome với chính tài khoản của bạn')
-      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-  ];
+const commands = [
+new SlashCommandBuilder()
+.setName('setup')
+.setDescription('Mở bảng điều khiển cài đặt Welcome / Goodbye / DM')
+.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+new SlashCommandBuilder()
+.setName('test-welcome')
+.setDescription('Chạy thử giao diện Welcome hiện tại')
+.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+];
 
   try {
     const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
