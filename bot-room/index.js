@@ -237,7 +237,7 @@ new ButtonBuilder().setCustomId('music_launch_activity').setLabel('Mở trình p
 );
 const row2 = new ActionRowBuilder().addComponents(
 new ButtonBuilder().setCustomId('music_loop').setEmoji(loopIcon).setStyle(ButtonStyle.Secondary),
-new ButtonBuilder().setCustomId('music_queue').setLabel(Hàng đợi (${player.queue.tracks.length})).setEmoji('📜').setStyle(ButtonStyle.Secondary),
+new ButtonBuilder().setCustomId('music_queue').setLabel(`Hàng đợi (${player.queue.tracks.length})`).setEmoji('📜').setStyle(ButtonStyle.Secondary),
 new ButtonBuilder().setCustomId('music_stop').setEmoji('⏹️').setStyle(ButtonStyle.Danger)
 );
 const container = new ContainerBuilder()
