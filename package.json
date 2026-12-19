@@ -1,0 +1,8 @@
+{
+  "name": "bot-cute-runner",
+  "version": "1.0.0",
+  "scripts": {
+    "postinstall": "npm --prefix bot-welcome install && npm --prefix bot-room install",
+    "start": "node start.js"
+  }
+}
