@@ -603,7 +603,7 @@ parent: category.id
 db.config.categoryId = category.id;
 db.config.createChannelId = createCh.id;
 saveDB();
-return interaction.editReply(`✅ Đã thiết lập xong!\n• Category: **${category.name}**\n• Kênh tạo phòng: <#${createCh.id}>`);
+return interaction.reply({ content: `📜 Hàng đợi (${tracks.length} bài):\n${list}`, ephemeral: true });
 }
 if (interaction.commandName === 'voice') {
 const vc = interaction.member.voice?.channel;
@@ -625,7 +625,7 @@ await targetCh.permissionOverwrites.edit(interaction.user.id, { ViewChannel: tru
 if (interaction.member.voice?.channel) {
 await interaction.member.voice.setChannel(targetCh).catch(() => {});
 }
-`return interaction.reply({ content: 🔓 Đã mở quyền vào phòng <#${targetChannelId}>!`, ephemeral: true });
+return interaction.reply({ content: `🔓 Đã mở quyền vào phòng <#${targetChannelId}>!`, ephemeral: true });
 }
 if (interaction.commandName === 'topvoice') {
 const sorted = Object.entries(db.voiceStats)
@@ -671,7 +671,7 @@ new ButtonBuilder().setCustomId(`knock_accept_${interaction.user.id}`).setLabel(
 new ButtonBuilder().setCustomId(`knock_deny_${interaction.user.id}`).setLabel('Từ chối').setStyle(ButtonStyle.Danger)
 );
 await channel.send({
-content: `🚪 <@${room.ownerId}> ơi, <@${interaction.user.id}> đang gõ cửa xin vào phòng!),
+content: `🚪 <@${room.ownerId}> ơi, <@${interaction.user.id}> đang gõ cửa xin vào phòng!`,
 components: [row]
 });
 return interaction.reply({ content: '🚪 Đã gửi yêu cầu gõ cửa tới chủ phòng!', ephemeral: true });
@@ -698,7 +698,7 @@ await targetRoom.permissionOverwrites.edit(interaction.user.id, { ViewChannel: t
 if (interaction.member.voice?.channel) {
 await interaction.member.voice.setChannel(targetRoom).catch(() => {});
 }
-return interaction.reply({ content:( 🎮 Đã mở quyền tham gia <#${targetRoomId}>!`, ephemeral: true });
+return interaction.reply({ content: `🎮 Đã mở quyền tham gia <#${targetRoomId}>!`, ephemeral: true });
 }
 // Nút gộp phòng (Merge)
 if (interaction.customId.startsWith('merge_accept_')) {
