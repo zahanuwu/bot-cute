@@ -56,16 +56,6 @@ module.exports = (client, db, buildTemplatePayload) => {
   };
   const sentPanels = new Map();
 
-  client.once('ready', async () => {
-    try {
-      await client.application.commands.create(
-        new SlashCommandBuilder()
-          .setName('tao-bang')
-          .setDescription('Tạo bảng Embed / V2 kèm nút Role, Menu và Chủ đề')
-          .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-      );
-    } catch {}
-  });
   const renderPanel = (uid) => {
     const d = getDraft(uid);
     const info = `Chế độ: ${d.mode.toUpperCase()} | Nút Role: ${d.roleBtns.length} | Mục Menu: ${d.menuOpts.length}`;
