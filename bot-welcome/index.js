@@ -268,10 +268,12 @@ async function handleMemberJoin(member, isTest = false) {
     }
   }
 
-  const { attachment, fileName, dominantColor } = await generateWelcomeCard(member, {
+  const isGirl = member.roles.cache.has('1583856649054060776');
+  const { attachment, fileName } = await generateWelcomeCard(member, {
     bannerUrl: cfg.bannerUrl,
     isAnimated: cfg.animatedGif ?? true,
     isReturning,
+    effectType: isGirl ? 'sakura' : 'snow',
   });
 
   const tpl = { ...cfg.welcomeMsg };
@@ -499,6 +501,7 @@ return interaction.update(renderMsgEditor(interaction.guild, key));
 }
 }
 });
+require('./panelBuilder')(client, db, buildTemplatePayload);
 http.createServer((req, res) => res.end('Bot is alive!')).listen(process.env.PORT || 3000);
 client.login(process.env.DISCORD_TOKEN);
 
