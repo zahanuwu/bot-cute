@@ -16,7 +16,7 @@ function startWebServer(client) {
   // Đổi code OAuth2 lấy token cho Discord Embedded App SDK
   app.post('/api/token', async (req, res) => {
     try {
-      const response = await fetch('https://discord.com', {
+      const response = await fetch('https://discord.com/api/oauth2/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
