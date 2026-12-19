@@ -64,8 +64,18 @@ module.exports = (client, db, buildTemplatePayload) => {
       new ButtonBuilder().setCustomId('pb_addrole').setLabel('➕ Thêm Nút Role').setStyle(ButtonStyle.Success),
       new ButtonBuilder().setCustomId('pb_addmenu').setLabel('📋 Thêm Mục Menu').setStyle(ButtonStyle.Success),
       new ButtonBuilder().setCustomId('pb_send').setLabel('🚀 Gửi Bảng').setStyle(ButtonStyle.Danger)
+   const r2 = new ActionRowBuilder().addComponents(
+  new ButtonBuilder().setCustomId('pb_media').setLabel('🖼 Màu & Ảnh').setStyle(ButtonStyle.Primary),
+  new ButtonBuilder().setCustomId('pb_mode').setLabel('🔄 Embed / V2').setStyle(ButtonStyle.Secondary),
+  new ButtonBuilder().setCustomId('pb_sep').setLabel('➖ Separator').setStyle(ButtonStyle.Success),
+  new ButtonBuilder().setCustomId('pb_txt').setLabel('➕ Text Block').setStyle(ButtonStyle.Success)
+);
+const r3 = new ActionRowBuilder().addComponents(
+  new ButtonBuilder().setCustomId('pb_thread').setLabel('💬 Tạo Chủ Đề').setStyle(ButtonStyle.Secondary),
+  new ButtonBuilder().setCustomId('pb_prev').setLabel('👁 Xem Trước').setStyle(ButtonStyle.Secondary)
+);
     );
-    return { content: `**🛠 Thiết Kế Bảng Thông Tin**\n${info}`, components: [r1], ephemeral: true };
+    return { content: `**🛠 Thiết Kế Bảng Thông Tin**\n${info}`,  components: [r1, r2, r3], ephemeral: true };
   };
     client.on('interactionCreate', async (i) => {
     if (i.isChatInputCommand() && i.commandName === 'tao-bang') {
@@ -142,6 +152,29 @@ module.exports = (client, db, buildTemplatePayload) => {
       if (!opt) return i.reply({ content: '⚠️ Bảng này đã cũ, hãy tạo lại!', ephemeral: true });
       return i.reply({ content: `**${opt.label}**\n${opt.info}`, ephemeral: true });
     }
+      if (i.isButton() && ['pb_mode', 'pb_sep', 'pb_prev'].includes(i.customId)) {
+      const d = getDraft(i.user.id);
+      if (i.customId === 'pb_mode') d.mode = d.mode === 'v2' ? 'embed' : 'v2';
+      if (i.customId === 'pb_sep') { d.mode = 'v2'; d.blocks.push({ type: 'sep', size: 'large', divider: true }); }
+      if (i.customId === 'pb_prev') return i.reply({ ...buildTemplatePayload(d, i.member, [], buildRows(d, 'prev')), ephemeral: true });
+      return i.update(renderPanel(i.user.id));
+    }
+
+    if (i.isButton() && ['pb_media', 'pb_txt', 'pb_thread'].includes(i.customId)) {
+      const m = new ModalBuilder().setCustomId('pb_m_' + i.customId.slice(3)).setTitle('Cấu Hình Chi Tiết');
+      const add = (id, lbl, st = TextInputStyle.Short) => m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(id).setLabel(lbl).setStyle(st).setRequired(false)));
+      if (i.customId === 'pb_media') { add('c', 'Mã màu Hex (#5865F2)'); add('img', 'Link Ảnh Lớn'); add('th', 'Link Ảnh Nhỏ'); add('ft', 'Chữ Footer'); }
+      if (i.customId === 'pb_txt') add('tx', 'Nội dung khối văn bản', TextInputStyle.Paragraph);
+      if (i.customId === 'pb_thread') add('tr', 'Tên Chủ Đề (Thread)');
+      return i.showModal(m);
+    }
+
+    if (i.isModalSubmit() && ['pb_m_media', 'pb_m_txt', 'pb_m_thread'].includes(i.customId)) {
+      const d = getDraft(i.user.id), g = (k) => i.fields.getTextInputValue(k);
+      if (i.customId === 'pb_m_media') { d.color = g('c') || d.color; d.imageUrl = g('img'); d.thumbnailUrl = g('th'); d.footerText = g('ft'); }
+      if (i.customId === 'pb_m_txt' && g('tx')) { d.mode = 'v2'; d.blocks.push({ type: 'text', content: g('tx') }); }
+      if (i.customId === 'pb_m_thread') d.threadName = g('tr');
+      return i.reply(renderPanel(i.user.id));
+    }
   });
 };
-
