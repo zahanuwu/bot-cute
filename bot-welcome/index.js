@@ -56,7 +56,125 @@ function parsePlaceholders(text, member) {
     .replace(/{server}/g, member.guild.name)
     .replace(/{memberCount}/g, member.guild.memberCount);
 }
-
+function buildTemplatePayload(tpl, member, extraFiles = [], extraRows = []) {
+const fill = (s) => parsePlaceholders(s || '', member);
+if (tpl.mode === 'v2') {
+const box = new ContainerBuilder().setAccentColor(parseInt((tpl.color || '#5865F2').replace('#', ''), 16));
+if (tpl.title) box.addTextDisplayComponents(new TextDisplayBuilder().setContent(## ${fill(tpl.title)}));
+if (tpl.description) box.addTextDisplayComponents(new TextDisplayBuilder().setContent(fill(tpl.description)));
+for (const blk of tpl.blocks || []) {
+if (blk.type === 'text') {
+box.addTextDisplayComponents(new TextDisplayBuilder().setContent(fill(blk.content)));
+} else if (blk.type === 'sep') {
+const sep = new SeparatorBuilder()
+.setDivider(blk.divider !== false)
+.setSpacing(blk.size === 'large' ? SeparatorSpacingSize.Large : SeparatorSpacingSize.Small);
+box.addSeparatorComponents(sep);
+}
+}
+if (tpl.footerText) box.addTextDisplayComponents(new TextDisplayBuilder().setContent(-# ${fill(tpl.footerText)}));
+return { components: [box, ...extraRows], files: extraFiles, flags: MessageFlags.IsComponentsV2 };
+}
+const emb = new EmbedBuilder()
+.setColor(tpl.color || '#5865F2')
+.setTitle(fill(tpl.title) || null)
+.setDescription(fill(tpl.description) || null);
+if (tpl.imageUrl) emb.setImage(tpl.imageUrl);
+if (tpl.thumbnailUrl) emb.setThumbnail(tpl.thumbnailUrl);
+if (tpl.footerText) emb.setFooter({ text: fill(tpl.footerText) });
+return { embeds: [emb], files: extraFiles, components: extraRows };
+}
+function renderSettingsHome(guild) {
+const cfg = db.getGuildConfig(guild.id);
+const ch = (id) => (id ? '<#' + id + '>' : 'Chưa chọn');
+const rl = (id) => (id ? '<@&' + id + '>' : 'Chưa chọn');
+const emb = new EmbedBuilder()
+.setColor('#5865F2')
+.setTitle('⚙️ Bảng Điều Khiển Cấu Hình — ' + guild.name)
+.setDescription('Chọn một mục ở menu bên dưới để cài đặt chi tiết từng phần:')
+.addFields(
+{ name: '📌 Kênh & Vai Trò', value: '• Welcome: ' + ch(cfg.welcomeChannelId) + ' | Goodbye: ' + ch(cfg.goodbyeChannelId) + '\n• Log: ' + ch(cfg.logChannelId) + ' | Member Role: ' + rl(cfg.memberRoleId), inline: false },
+{ name: '💬 Mẫu Tin Nhắn', value: '• Welcome: ' + cfg.welcomeMsg.mode.toUpperCase() + ' (' + cfg.welcomeMsg.blocks.length + ' khối)\n• Goodbye: ' + cfg.goodbyeMsg.mode.toUpperCase() + ' | DM: ' + cfg.dmMsg.mode.toUpperCase() + '', inline: false },
+{ name: '🛡️ Bảo Mật & Thẻ Ảnh', value: '• Captcha: ' + (cfg.useCaptcha ? 'BẬT' : 'TẮT') + ' | GIF động: ' + (cfg.animatedGif ? 'BẬT' : 'TẮT') + ' | Tuổi nick: ' + cfg.minAccountDays + ' ngày', inline: false }
+);
+const menu = new StringSelectMenuBuilder()
+.setCustomId('cfg_nav')
+.setPlaceholder('👉 Chọn mục bạn muốn cài đặt...')
+.addOptions(
+{ label: '1. Kênh & Vai Trò', value: 'channels', description: 'Chọn kênh Welcome, Goodbye, Log và Role tự động' },
+{ label: '2. Tin nhắn Welcome', value: 'msg_welcomeMsg', description: 'Tự thiết kế Embed hoặc Components V2 + Separator' },
+{ label: '3. Tin nhắn Goodbye', value: 'msg_goodbyeMsg', description: 'Tự thiết kế tin nhắn khi thành viên rời server' },
+{ label: '4. Tin nhắn DM (Nhắn riêng)', value: 'msg_dmMsg', description: 'Tự thiết kế tin nhắn chào mừng gửi vào DM' },
+{ label: '5. Bảo mật, Nickname & Thẻ Ảnh', value: 'security', description: 'Bật/tắt Captcha, GIF động, lọc clone, tiền tố tên' }
+);
+return { embeds: [emb], components: [new ActionRowBuilder().addComponents(menu)], ephemeral: true };
+}
+function renderSubPage(guild, section) {
+const cfg = db.getGuildConfig(guild.id);
+const backBtn = new ButtonBuilder().setCustomId('cfg_back').setLabel('⬅ Quay lại').setStyle(ButtonStyle.Secondary);
+if (section === 'channels') {
+const emb = new EmbedBuilder().setColor('#5865F2').setTitle('📌 Cài Đặt Kênh & Vai Trò')
+.setDescription('Chọn trực tiếp các kênh và vai trò từ danh sách bên dưới:');
+const r1 = new ActionRowBuilder().addComponents(
+new ChannelSelectMenuBuilder().setCustomId('setch_welcomeChannelId').setPlaceholder('Chọn kênh Welcome').addChannelTypes(ChannelType.GuildText)
+);
+const r2 = new ActionRowBuilder().addComponents(
+new ChannelSelectMenuBuilder().setCustomId('setch_goodbyeChannelId').setPlaceholder('Chọn kênh Goodbye').addChannelTypes(ChannelType.GuildText)
+);
+const r3 = new ActionRowBuilder().addComponents(
+new ChannelSelectMenuBuilder().setCustomId('setch_logChannelId').setPlaceholder('Chọn kênh Log').addChannelTypes(ChannelType.GuildText)
+);
+const r4 = new ActionRowBuilder().addComponents(
+new RoleSelectMenuBuilder().setCustomId('setrl_memberRoleId').setPlaceholder('Chọn Role Thành Viên chính thức')
+);
+return { embeds: [emb], components: [r1, r2, r3, r4, new ActionRowBuilder().addComponents(backBtn)] };
+}
+if (section === 'security') {
+const emb = new EmbedBuilder().setColor('#5865F2').setTitle('🛡️ Bảo Mật, Nickname & Thẻ Ảnh')
+.addFields(
+{ name: 'Xác minh Captcha', value: cfg.useCaptcha ? '✅ Đang BẬT' : '❌ Đang TẮT', inline: true },
+{ name: 'Thẻ ảnh động GIF', value: cfg.animatedGif ? '✅ Đang BẬT' : '❌ Đang TẮT (PNG)', inline: true },
+{ name: 'Lọc Clone & Tiền tố', value: 'Tuổi nick: ' + cfg.minAccountDays + ' ngày | Prefix: ' + (cfg.nickPrefix || 'Không') + '', inline: false }
+);
+const row = new ActionRowBuilder().addComponents(
+new ButtonBuilder().setCustomId('tog_useCaptcha').setLabel('Bật/Tắt Captcha').setStyle(ButtonStyle.Primary),
+new ButtonBuilder().setCustomId('tog_animatedGif').setLabel('Bật/Tắt GIF động').setStyle(ButtonStyle.Primary),
+new ButtonBuilder().setCustomId('modal_sec').setLabel('✏️ Sửa Tuổi Nick & Prefix').setStyle(ButtonStyle.Secondary),
+backBtn
+);
+return { embeds: [emb], components: [row] };
+}
+return renderMsgEditor(guild, section.replace('msg_', ''));
+}
+function renderMsgEditor(guild, key) {
+const cfg = db.getGuildConfig(guild.id);
+const tpl = cfg[key];
+const names = { welcomeMsg: 'Welcome', goodbyeMsg: 'Goodbye', dmMsg: 'DM (Nhắn riêng)' };
+const emb = new EmbedBuilder()
+.setColor(tpl.color || '#5865F2')
+.setTitle('🎨 Thiết Kế Tin Nhắn: ' + names[key])
+.setDescription(
+'• Chế độ hiển thị: ' + (tpl.mode === 'v2' ? 'Components V2 (Discohook)' : 'Embed Truyền Thống') + '\n' +
+'• Tiêu đề: ' + (tpl.title || 'Trống') + '\n' +
+'• Nội dung: ' + (tpl.description || 'Trống') + '\n' +
+'• Màu sắc: ' + tpl.color + ' | Số khối phụ (Text/Separator): ' + tpl.blocks.length + ''
+);
+const r1 = new ActionRowBuilder().addComponents(
+new ButtonBuilder().setCustomId('ed_basic_' + key).setLabel('✏️ Tiêu đề & Nội dung').setStyle(ButtonStyle.Primary),
+new ButtonBuilder().setCustomId('ed_media_' + key).setLabel('🖼️ Màu, Ảnh & Footer').setStyle(ButtonStyle.Primary),
+new ButtonBuilder().setCustomId('ed_mode_' + key).setLabel('🔄 Đổi Embed / V2').setStyle(ButtonStyle.Secondary)
+);
+const r2 = new ActionRowBuilder().addComponents(
+new ButtonBuilder().setCustomId('ed_addtxt_' + key).setLabel('➕ Thêm Text Block').setStyle(ButtonStyle.Success),
+new ButtonBuilder().setCustomId('ed_addsep_' + key).setLabel('➖ Thêm Separator').setStyle(ButtonStyle.Success),
+new ButtonBuilder().setCustomId('ed_clrblk_' + key).setLabel('🗑️ Xóa các khối phụ').setStyle(ButtonStyle.Danger)
+);
+const r3 = new ActionRowBuilder().addComponents(
+new ButtonBuilder().setCustomId('ed_prev_' + key).setLabel('👁️ Xem trước (Preview)').setStyle(ButtonStyle.Secondary),
+new ButtonBuilder().setCustomId('cfg_back').setLabel('⬅ Quay lại').setStyle(ButtonStyle.Secondary)
+);
+return { embeds: [emb], components: [r1, r2, r3] };
+}
 client.once('ready', async () => {
   logInfo(`✅ Bot đã đăng nhập thành công: ${client.user.tag}`);
 
@@ -153,95 +271,18 @@ async function handleMemberJoin(member, isTest = false) {
     isReturning,
   });
 
-  const defaultMsg = isReturning
-    ? 'Chào mừng {user} đã quay trở lại với **{server}**! Rất vui được gặp lại bạn.'
-    : 'Xin chào {user}, chào mừng bạn đến với **{server}**! Hãy đọc nội quy và khám phá các kênh nhé.';
-
-  const description = parsePlaceholders(cfg.customMessage || defaultMsg, member);
-
-  const welcomeEmbed = new EmbedBuilder()
-    .setColor(dominantColor)
-    .setTitle(isReturning ? `🔄 Chào mừng trở lại, ${member.user.username}!` : `🎉 Chào mừng thành viên mới!`)
-    .setThumbnail(member.user.displayAvatarURL({ dynamic: true }))
-    .setDescription(`${description}\n\n📨 **Nguồn gia nhập:** ${inviterText}`)
-    .setImage(`attachment://${fileName}`)
-    .setFooter({ text: `Thành viên thứ #${member.guild.memberCount} • Tuổi nick: ${accountAgeDays} ngày` })
-    .setTimestamp();
-
-  const rows = [];
-  const navRow = new ActionRowBuilder();
-  const baseUrl = ['https:/', 'discord.com', 'channels'].join('/');
-
-  if (cfg.rulesChannelId) {
-    navRow.addComponents(
-      new ButtonBuilder()
-        .setLabel('📜 Nội Quy')
-        .setStyle(ButtonStyle.Link)
-        .setURL(`${baseUrl}/${member.guild.id}/${cfg.rulesChannelId}`)
-    );
-  }
-  if (cfg.ticketChannelId) {
-    navRow.addComponents(
-      new ButtonBuilder()
-        .setLabel('🛒 Bảng Giá / Ticket')
-        .setStyle(ButtonStyle.Link)
-        .setURL(`${baseUrl}/${member.guild.id}/${cfg.ticketChannelId}`)
-    );
-  }
-  if (cfg.useCaptcha) {
-    navRow.addComponents(
-      new ButtonBuilder()
-        .setCustomId(`verify_start_${member.id}`)
-        .setLabel('✅ Xác Minh Nhận Role')
-        .setStyle(ButtonStyle.Success)
-    );
-  }
-  if (navRow.components.length > 0) rows.push(navRow);
-
-  const roleRow = new ActionRowBuilder();
-  if (cfg.selfRole1Id) {
-    const r1 = member.guild.roles.cache.get(cfg.selfRole1Id);
-    if (r1) {
-      roleRow.addComponents(
-        new ButtonBuilder().setCustomId(`selfrole_${r1.id}`).setLabel(`🔔 ${r1.name}`).setStyle(ButtonStyle.Secondary)
-      );
-    }
-  }
-  if (cfg.selfRole2Id) {
-    const r2 = member.guild.roles.cache.get(cfg.selfRole2Id);
-    if (r2) {
-      roleRow.addComponents(
-        new ButtonBuilder().setCustomId(`selfrole_${r2.id}`).setLabel(`⭐ ${r2.name}`).setStyle(ButtonStyle.Secondary)
-      );
-    }
-  }
-  if (roleRow.components.length > 0) rows.push(roleRow);
-
-  if (welcomeChannel) {
-    await welcomeChannel.send({
-      content: `Chào mừng ${member}!`,
-      embeds: [welcomeEmbed],
-      files: [attachment],
-      components: rows,
-    }).catch((e) => logError('Lỗi gửi tin nhắn Welcome:', e));
-  }
-
-  if (!isTest) {
-    const dmEmbed = new EmbedBuilder()
-      .setColor(dominantColor)
-            .setTitle("👋 Xin chào " + member.user.username + "!")
-      .setDescription(
-        `Cảm ơn bạn đã tham gia **${member.guild.name}**.\n` +
-        (cfg.useCaptcha
-          ? `⚠️ Đừng quên bấm nút **Xác Minh Nhận Role** trong kênh chào mừng để mở khóa toàn bộ server nhé!`
-          : `Chúc bạn có trải nghiệm tuyệt vời tại server!`)
-      );
-    await member.send({ embeds: [dmEmbed] }).catch(() => {});
-  }
+  const tpl = { ...cfg.welcomeMsg };
+if (!tpl.imageUrl && attachment) tpl.imageUrl = 'attachment://' + fileName;
+if (!tpl.thumbnailUrl) tpl.thumbnailUrl = member.user.displayAvatarURL({ dynamic: true });
+const files = attachment ? [attachment] : [];
+const payload = buildTemplatePayload(tpl, member, files, []);
+if (welcomeChannel) await welcomeChannel.send(payload).catch(() => {});
+if (!isTest) {
+const dmPayload = buildTemplatePayload(cfg.dmMsg, member, [], []);
+await member.send(dmPayload).catch(() => {});
 }
-
+}
 client.on('guildMemberAdd', (member) => handleMemberJoin(member, false));
-
 client.on('guildMemberRemove', async (member) => {
 if (member.user.bot) return;
 const cfg = db.getGuildConfig(member.guild.id);
@@ -250,55 +291,105 @@ const currentRoles = member.roles.cache
 .filter((r) => r.id !== member.guild.id && !r.managed)
 .map((r) => r.id);
 db.saveMemberHistory(member.guild.id, member.id, currentRoles);
-const welcomeChannel = member.guild.channels.cache.get(cfg.welcomeChannelId);
-if (welcomeChannel) {
-await welcomeChannel
-      .send("👋 **" + member.user.tag + "** vừa rời khỏi server. Hiện còn **" + member.guild.memberCount + "** thành viên.")
-.catch(() => {});
+const gbChannel = member.guild.channels.cache.get(cfg.goodbyeChannelId || cfg.welcomeChannelId);
+if (gbChannel) {
+const gbPayload = buildTemplatePayload(cfg.goodbyeMsg, member, [], []);
+await gbChannel.send(gbPayload).catch(() => {});
 }
-const surveyEmbed = new EmbedBuilder()
-.setColor('#ffa502')
-    .setTitle("😢 Tạm biệt bạn từ " + member.guild.name)
-    .setDescription('Chúng mình rất tiếc khi thấy bạn rời đi. Bạn có thể chia sẻ nhanh lý do để tụi mình cải thiện tốt hơn không?');
-
-  const surveyRow = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("exit_" + member.guild.id + "_hetnhucau").setLabel('Hết nhu cầu').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("exit_" + member.guild.id + "_giacao").setLabel('Giá chưa phù hợp').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("exit_" + member.guild.id + "_ittươngtac").setLabel('Ít tương tác').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("exit_" + member.guild.id + "_bamnham").setLabel('Bấm nhầm').setStyle(ButtonStyle.Secondary)
-  );
-await member.send({ embeds: [surveyEmbed], components: [surveyRow] }).catch(() => {});
 });
 client.on('interactionCreate', async (interaction) => {
 if (interaction.isChatInputCommand()) {
-if (interaction.commandName === 'setup-welcome') {
-const configData = {
-welcomeChannelId: interaction.options.getChannel('welcome_channel').id,
-logChannelId: interaction.options.getChannel('log_channel').id,
-memberRoleId: interaction.options.getRole('member_role').id,
-botRoleId: interaction.options.getRole('bot_role')?.id || null,
-selfRole1Id: interaction.options.getRole('self_role_1')?.id || null,
-selfRole2Id: interaction.options.getRole('self_role_2')?.id || null,
-rulesChannelId: interaction.options.getChannel('rules_channel')?.id || null,
-ticketChannelId: interaction.options.getChannel('ticket_channel')?.id || null,
-nickPrefix: interaction.options.getString('nick_prefix') || null,
-minAccountDays: interaction.options.getInteger('min_account_days') || 0,
-useCaptcha: interaction.options.getBoolean('use_captcha') ?? false,
-animatedGif: interaction.options.getBoolean('animated_gif') ?? true,
-bannerUrl: interaction.options.getString('banner_url') || null,
-customMessage: interaction.options.getString('custom_message') || null,
-};
-db.setGuildConfig(interaction.guild.id, configData);
-return interaction.reply({ content: '✅ Đã lưu toàn bộ cấu hình Welcome Bot thành công!', ephemeral: true });
-}
+if (interaction.commandName === 'setup') return interaction.reply(renderSettingsHome(interaction.guild));
 if (interaction.commandName === 'test-welcome') {
-await interaction.reply({ content: '⏳ Đang tạo thẻ ảnh và gửi tin nhắn test...', ephemeral: true });
-await handleMemberJoin(interaction.member, true);
+await interaction.reply({ content: '⏳ Đang gửi thử tin nhắn Welcome...', ephemeral: true });
+return handleMemberJoin(interaction.member, true);
+}
+}
+if (interaction.isAnySelectMenu()) {
+const id = interaction.customId;
+if (id === 'cfg_nav') return interaction.update(renderSubPage(interaction.guild, interaction.values[0]));
+if (id.startsWith('setch_')) {
+const field = id.replace('setch_', '');
+db.updateGuildConfig(interaction.guild.id, { [field]: interaction.values[0] });
+return interaction.reply({ content: '✅ Đã lưu kênh <#' + interaction.values[0] + '>!', ephemeral: true });
+}
+if (id.startsWith('setrl_')) {
+const field = id.replace('setrl_', '');
+db.updateGuildConfig(interaction.guild.id, { [field]: interaction.values[0] });
+return interaction.reply({ content: '✅ Đã lưu vai trò <@&' + interaction.values[0] + '>!', ephemeral: true });
 }
 }
 if (interaction.isButton()) {
 const { customId } = interaction;
-if (customId.startsWith('verify_start_')) {
+if (customId === 'cfg_back') return interaction.update(renderSettingsHome(interaction.guild));
+if (customId.startsWith('tog_')) {
+const field = customId.replace('tog_', '');
+const cfg = db.getGuildConfig(interaction.guild.id);
+db.updateGuildConfig(interaction.guild.id, { [field]: !cfg[field] });
+return interaction.update(renderSubPage(interaction.guild, 'security'));
+}
+if (customId === 'modal_sec') {
+const cfg = db.getGuildConfig(interaction.guild.id);
+const m = new ModalBuilder().setCustomId('sub_sec').setTitle('Cài Đặt Bảo Mật & Biệt Danh');
+m.addComponents(
+new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('days').setLabel('Tuổi nick tối thiểu (ngày)').setStyle(TextInputStyle.Short).setValue(String(cfg.minAccountDays)).setRequired(true)),
+new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('prefix').setLabel('Tiền tố biệt danh (VD: ✦ )').setStyle(TextInputStyle.Short).setValue(cfg.nickPrefix || '').setRequired(false))
+);
+return interaction.showModal(m);
+}
+if (customId.startsWith('ed_mode_')) {
+const key = customId.replace('ed_mode_', '');
+const cfg = db.getGuildConfig(interaction.guild.id);
+const nextMode = cfg[key].mode === 'v2' ? 'embed' : 'v2';
+db.updateGuildConfig(interaction.guild.id, { [key]: { ...cfg[key], mode: nextMode } });
+return interaction.update(renderMsgEditor(interaction.guild, key));
+}
+if (customId.startsWith('ed_addsep_')) {
+const key = customId.replace('ed_addsep_', '');
+const cfg = db.getGuildConfig(interaction.guild.id);
+const blocks = [...cfg[key].blocks, { type: 'sep', size: 'large', divider: true }];
+db.updateGuildConfig(interaction.guild.id, { [key]: { ...cfg[key], mode: 'v2', blocks } });
+return interaction.update(renderMsgEditor(interaction.guild, key));
+}
+if (customId.startsWith('ed_clrblk_')) {
+const key = customId.replace('ed_clrblk_', '');
+const cfg = db.getGuildConfig(interaction.guild.id);
+db.updateGuildConfig(interaction.guild.id, { [key]: { ...cfg[key], blocks: [] } });
+return interaction.update(renderMsgEditor(interaction.guild, key));
+}
+if (customId.startsWith('ed_prev_')) {
+const key = customId.replace('ed_prev_', '');
+const cfg = db.getGuildConfig(interaction.guild.id);
+const prev = buildTemplatePayload(cfg[key], interaction.member, [], []);
+return interaction.reply({ ...prev, ephemeral: true });
+}
+if (customId.startsWith('ed_basic_') || customId.startsWith('ed_media_') || customId.startsWith('ed_addtxt_')) {
+const parts = customId.split('_');
+const action = parts[1];
+const key = parts[2];
+const cfg = db.getGuildConfig(interaction.guild.id);
+const tpl = cfg[key];
+const m = new ModalBuilder().setCustomId('sub' + action + '_' + key).setTitle('Chỉnh Sửa Giao Diện Tin Nhắn');
+if (action === 'basic') {
+m.addComponents(
+new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('title').setLabel('Tiêu đề').setStyle(TextInputStyle.Short).setValue(tpl.title || '').setRequired(false)),
+new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('desc').setLabel('Nội dung chính ({user}, {server})').setStyle(TextInputStyle.Paragraph).setValue(tpl.description || '').setRequired(false))
+);
+} else if (action === 'media') {
+m.addComponents(
+new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('color').setLabel('Mã màu Hex (VD: #5865F2)').setStyle(TextInputStyle.Short).setValue(tpl.color || '#5865F2').setRequired(false)),
+new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('img').setLabel('Link Ảnh Lớn (Để trống dùng Card)').setStyle(TextInputStyle.Short).setValue(tpl.imageUrl || '').setRequired(false)),
+new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('thumb').setLabel('Link Ảnh Nhỏ (Thumbnail)').setStyle(TextInputStyle.Short).setValue(tpl.thumbnailUrl || '').setRequired(false)),
+new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('footer').setLabel('Chữ chân trang (Footer)').setStyle(TextInputStyle.Short).setValue(tpl.footerText || '').setRequired(false))
+);
+} else {
+m.addComponents(
+new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('txt').setLabel('Nội dung khối văn bản thêm').setStyle(TextInputStyle.Paragraph).setRequired(true))
+);
+}
+return interaction.showModal(m);
+}
+  if (customId.startsWith('verify_start_')) {
 const { code, attachment } = await generateCaptchaImage();
 pendingCaptchas.set(interaction.user.id, code);
 const row = new ActionRowBuilder().addComponents(
@@ -372,6 +463,37 @@ if (cfg?.memberRoleId) {
 await interaction.member.roles.add(cfg.memberRoleId).catch(() => {});
 }
 return interaction.reply({ content: '🎉 Xác minh thành công! Bạn đã được cấp quyền truy cập server.', ephemeral: true });
+}
+  if (interaction.isModalSubmit()) {
+const id = interaction.customId;
+if (id === 'sub_sec') {
+const days = parseInt(interaction.fields.getTextInputValue('days')) || 0;
+const prefix = interaction.fields.getTextInputValue('prefix').trim();
+db.updateGuildConfig(interaction.guild.id, { minAccountDays: days, nickPrefix: prefix });
+return interaction.update(renderSubPage(interaction.guild, 'security'));
+}
+if (id.startsWith('sub_')) {
+const parts = id.split('_');
+const action = parts[1];
+const key = parts[2];
+const cfg = db.getGuildConfig(interaction.guild.id);
+const tpl = { ...cfg[key] };
+if (action === 'basic') {
+tpl.title = interaction.fields.getTextInputValue('title');
+tpl.description = interaction.fields.getTextInputValue('desc');
+} else if (action === 'media') {
+tpl.color = interaction.fields.getTextInputValue('color') || '#5865F2';
+tpl.imageUrl = interaction.fields.getTextInputValue('img').trim();
+tpl.thumbnailUrl = interaction.fields.getTextInputValue('thumb').trim();
+tpl.footerText = interaction.fields.getTextInputValue('footer');
+} else if (action === 'addtxt') {
+const txt = interaction.fields.getTextInputValue('txt');
+tpl.mode = 'v2';
+tpl.blocks = [...tpl.blocks, { type: 'text', content: txt }];
+}
+db.updateGuildConfig(interaction.guild.id, { [key]: tpl });
+return interaction.update(renderMsgEditor(interaction.guild, key));
+}
 }
 });
 http.createServer((req, res) => res.end('Bot is alive!')).listen(process.env.PORT || 3000);
