@@ -118,61 +118,24 @@
       background: #181715; border-top: 1px solid var(--border);
       display: grid; grid-template-columns: repeat(6, 1fr); z-index: 30;
     }
-    .nav-btn {
-      background: transparent; border: none; color: var(--muted);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      font-size: 0.68rem; gap: 3px; cursor: pointer;
-    }
-    .nav-btn span.ico { font-size: 1.15rem; }
-    .nav-btn.active { color: var(--accent); font-weight: 700; }
-
-    /* Full Screen Player Modal (Video YouTube / Lyrics) */
-    .full-player {
-      position: fixed; inset: 0; background: #12110f; z-index: 50;
-      display: none; flex-direction: column; padding: 16px; overflow-y: auto;
-    }
-    .full-player.open { display: flex; }
-    .fp-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    .fp-stage {
-      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      min-height: 240px; margin: 10px 0;
-    }
-    .video-frame {
-      width: 100%; max-width: 680px; aspect-ratio: 16/9; border-radius: 16px;
-      overflow: hidden; background: #000; display: none;
-    }
-    .video-frame iframe { width: 100%; height: 100%; border: 0; }
-    .lyrics-box {
-      text-align: center; color: var(--muted); padding: 24px; max-width: 500px;
-    }
-    .fp-progress { margin: 14px 0; }
-    .fp-bar {
-      width: 100%; height: 6px; background: rgba(255,255,255,0.15); border-radius: 99px;
-      overflow: hidden; cursor: pointer;
-    }
-    .fp-bar-fill { height: 100%; width: 0%; background: var(--accent); }
-    .fp-times { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
-    .fp-controls {
-      display: flex; align-items: center; justify-content: space-around; margin: 14px 0;
-    }
-    .fp-controls button {
-      background: transparent; border: none; color: var(--text); font-size: 1.45rem; cursor: pointer;
-    }
-    .fp-controls button.play-big {
-      width: 58px; height: 58px; border-radius: 50%; background: var(--card);
-      font-size: 1.6rem; display: flex; align-items: center; justify-content: center;
-    }
-    .fp-vol { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-    .fp-vol input { flex: 1; accent-color: var(--accent); }
-    .mode-switch {
-      display: flex; gap: 8px; justify-content: center; margin-top: 12px;
-    }
-    .mode-switch button {
-      background: var(--card); border: 1px solid var(--border); color: var(--text);
-      padding: 6px 14px; border-radius: 999px; font-size: 0.8rem; cursor: pointer;
-    }
-    .mode-switch button.active { background: var(--accent); color: #111; font-weight: 700; }
-  </style>
+        .nav-btn { background: transparent; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.68rem; gap: 3px; cursor: pointer; }
+    .nav-btn.active { color: var(--accent); font-weight: 700; }
+    .full-player { position: fixed; inset: 0; background: #12110f; z-index: 50; display: none; flex-direction: column; padding: 16px; overflow-y: auto; }
+    .full-player.open { display: flex; }
+    .fp-top, .fp-controls, .fp-vol, .mode-switch { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .fp-stage { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 220px; margin: 10px 0; }
+    .video-frame { width: 100%; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; background: #000; display: none; }
+    .video-frame iframe { width: 100%; height: 100%; border: 0; }
+    .lyrics-box { text-align: center; color: var(--muted); padding: 20px; }
+    .fp-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.15); border-radius: 99px; overflow: hidden; }
+    .fp-bar-fill { height: 100%; width: 0%; background: var(--accent); }
+    .fp-times { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    .fp-controls button { background: transparent; border: none; color: var(--text); font-size: 1.4rem; cursor: pointer; }
+    .fp-controls button.play-big { width: 56px; height: 56px; border-radius: 50%; background: var(--card); }
+    .fp-vol input { flex: 1; accent-color: var(--accent); }
+    .mode-switch button { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: 99px; font-size: 0.8rem; }
+    .mode-switch button.active { background: var(--accent); color: #111; font-weight: 700; }
+  </style>
 </head>
 <body>
   <div class="topbar">
