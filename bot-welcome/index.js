@@ -206,8 +206,13 @@ new SlashCommandBuilder()
 ];
 
   try {
+        const existingCommands = await client.application.commands.fetch();
+    const entryPointCmd = existingCommands.find((cmd) => cmd.type === 4);
+    const payload = commands.map((c) => c.toJSON());
+    if (entryPointCmd) payload.push(entryPointCmd.toJSON());
+
     const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
-    await rest.put(Routes.applicationCommands(client.user.id), { body: commands.map((c) => c.toJSON()) });
+    await rest.put(Routes.applicationCommands(client.user.id), { body: payload });
     logInfo('✅ Đã đăng ký lệnh /setup-welcome và /test-welcome thành công!');
   } catch (err) {
     logError('Lỗi đăng ký lệnh Slash:', err);
