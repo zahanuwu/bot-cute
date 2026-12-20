@@ -1023,7 +1023,7 @@ permissionOverwrites: overwrites
 });
 room.textChannelId = txtCh.id;
 saveDB();
-return interaction.reply({ content: `📝 Đã tạo kênh chat riêng <#${txtCh.id}>` (tự xóa khi phòng giải tán)!, ephemeral: true });
+return interaction.reply({ content: `📝 Đã tạo kênh chat riêng <#${txtCh.id}> (tự xóa khi phòng giải tán)!`, ephemeral: true });
 }
 if (choice === 'lfm') {
 const m = new ModalBuilder().setCustomId('modal_lfm').setTitle('Tìm đồng đội (LFM)');
