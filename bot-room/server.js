@@ -237,7 +237,17 @@ function startWebServer(client) {
     io.to(channelId).emit('refreshState');
   });
 
-    const port = process.env.PORT || process.env.WEB_PORT || 3000;
+  const preferredPort = Number(process.env.WEB_PORT) || 3000;
+  const fallbackPort = Number(process.env.PORT) || 10000;
+  const port = preferredPort !== fallbackPort ? preferredPort : 3000;
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.warn(`⚠️ Port ${port} đã được dùng, chuyển sang cổng dự phòng ${port + 1}`);
+      server.listen(port + 1);
+    }
+  });
+
   server.listen(port, () => {
     console.log(`🌐 Web Activity Server đang chạy tại port ${port}`);
   });
