@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Music Room Player</title>
   <style>
     :root {
-      --bg: #141311;
-      --card: #1f1e1b;
-      --card-hover: #2a2824;
-      --accent: #d4b86a;
-      --text: #f5f5f4;
-      --muted: #9c988f;
-      --border: rgba(255, 255, 255, 0.08);
+      --bg:#141311;
+      --card:#1f1e1b;
+      --card-hover:#2a2824;
+      --accent:#d4b86a;
+      --text:#f5f5f4;
+      --muted:#9c988f;
+      --border:rgba(255, 255, 255, 0.08);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
@@ -208,69 +208,136 @@
       <div id="homeRecent"></div>
     </div>
 
-    <!-- TAB 2: SEARCH -->
-    <div id="tab-search" class="tab-page">
-      <h2>Search</h2>
-Up Next Queue
+    <!-- TAB 2: SEARCH -->
+    <div id="tab-search" class="tab-page">
+      <h2>Search</h2>
+      <input id="searchInput" class="search-bar" type="text" placeholder="Tìm tên bài hát hoặc dán link YouTube / Spotify..." />
+      <div id="searchResults"></div>
+    </div>
 
-Room Radio
+    <!-- TAB 3: QUEUE -->
+    <div id="tab-queue" class="tab-page">
+      <h2>Up Next Queue</h2>
+      <div id="queueList" style="color: var(--muted); font-size: 0.88rem;">Hàng đợi trống.</div>
+    </div>
 
-📻 Tự động phát nhạc liên quan (Autoplay)
+    <!-- TAB 4: RADIO -->
+    <div id="tab-radio" class="tab-page">
+      <h2>Room Radio</h2>
+      <div class="room-box" style="flex-direction: column; align-items: flex-start; gap: 10px;">
+        <div style="font-weight: 700;">📻 Tự động phát nhạc liên quan (Autoplay)</div>
+        <div style="font-size: 0.85rem; color: var(--muted);">Khi hết danh sách chờ, bot tự động tìm bài hát cùng thể loại để không khí phòng không bao giờ im lặng.</div>
+        <button onclick="sendControl('toggleRadio')" style="background: var(--accent); color: #111; border: none; padding: 10px 16px; border-radius: 999px; font-weight: 700; cursor: pointer;">Bật / Tắt Radio</button>
+      </div>
+    </div>
 
-Khi hết danh sách chờ, bot tự động tìm bài hát cùng thể loại để không khí phòng không bao giờ im lặng.
+    <!-- TAB 5: PLAYLISTS -->
+    <div id="tab-playlists" class="tab-page">
+      <h2>Playlists</h2>
+      <div style="font-size: 0.85rem; color: var(--muted); margin-bottom: 12px;">Lưu tại đây và phát cho mọi người trong phòng</div>
+      <h3>Yours</h3>
+      <div id="userPlaylistsGrid" class="pl-grid"></div>
+      <h3>This server</h3>
+      <div id="serverPlaylistsGrid" class="pl-grid"></div>
+    </div>
 
+    <!-- TAB 6: PROFILE -->
+    <div id="tab-profile" class="tab-page">
+      <div class="profile-header">
+        <img id="profAvatar" src="https://discordapp.com" />
+        <div>
+          <h2 id="profName" style="margin-bottom: 4px;">Thành viên</h2>
+          <div style="font-size: 0.82rem; color: var(--muted);">Thống kê nghe nhạc trong server</div>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box"><div id="statPlays" class="stat-num">0</div><div class="stat-label">Plays</div></div>
+        <div class="stat-box"><div id="statDiff" class="stat-num">0</div><div class="stat-label">Different songs</div></div>
+        <div class="stat-box"><div id="statAudience" class="stat-num">1 listening</div><div class="stat-label">Biggest audience</div></div>
+        <div class="stat-box"><div class="stat-num">Hôm nay</div><div class="stat-label">First played</div></div>
+      </div>
+      <h3>On repeat</h3>
+      <div id="profileRepeat"></div>
+    </div>
+  </div>
 
-Bật / Tắt Radio
+  <!-- FLOATING MINI PLAYER -->
+  <div class="mini-player" onclick="openFullPlayer()">
+    <img id="miniCover" src="https://discordapp.com" />
+    <div class="mini-meta">
+      <div id="miniTitle" class="mini-title">Chưa phát nhạc</div>
+      <div id="miniAuthor" class="mini-author">Bot Room Player</div>
+    </div>
+    <div class="mini-btns" onclick="event.stopPropagation()">
+      <button id="miniPauseBtn" onclick="sendControl('pause')">⏸️</button>
+      <button onclick="sendControl('skip')">⏭️</button>
+    </div>
+  </div>
 
+  <!-- BOTTOM 6-TAB NAVIGATION -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('home', this)"><span class="ico">🏠</span>Home</button>
+    <button class="nav-btn" onclick="switchTab('search', this)"><span class="ico">🔍</span>Search</button>
+    <button class="nav-btn" onclick="switchTab('queue', this)"><span class="ico">📜</span>Queue</button>
+    <button class="nav-btn" onclick="switchTab('radio', this)"><span class="ico">📻</span>Radio</button>
+    <button class="nav-btn" onclick="switchTab('playlists', this)"><span class="ico">💿</span>Playlists</button>
+    <button class="nav-btn" onclick="switchTab('profile', this)"><span class="ico">👤</span>Profile</button>
+  </nav>
 
-Playlists
-Lưu tại đây và phát cho mọi người trong phòng
-Yours
-This server
+  <!-- FULL SCREEN PLAYER MODAL -->
+  <div id="fullPlayer" class="full-player">
+    <div class="fp-top">
+      <button onclick="closeFullPlayer()" style="background:none;border:none;color:var(--text);font-size:1rem;cursor:pointer;">▼ Thu nhỏ</button>
+      <div style="font-weight:700;font-size:0.9rem;">Trình phát đồng bộ</div>
+      <button onclick="sendControl('like')" style="background:none;border:none;color:var(--text);font-size:1.2rem;cursor:pointer;">🤍</button>
+    </div>
 
-Thành viên
-Thống kê nghe nhạc trong server
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+      <img id="fpCover" src="https://discordapp.com" style="width:52px;height:52px;border-radius:10px;object-fit:cover;" />
+      <div style="min-width:0;flex:1;">
+        <div id="fpTitle" style="font-weight:700;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Chưa phát nhạc</div>
+        <div id="fpAuthor" style="font-size:0.82rem;color:var(--muted);">—</div>
+      </div>
+    </div>
 
-0Plays
-0Different songs
-1 listeningBiggest audience
-Hôm nayFirst played
-On repeat
+    <div class="mode-switch">
+      <button id="btnModeVideo" class="active" onclick="setStageMode('video')">📺 Video YouTube có hình</button>
+      <button id="btnModeLyrics" onclick="setStageMode('lyrics')">🎤 Lời bài hát / Đĩa nhạc</button>
+    </div>
 
+    <div class="fp-stage">
+      <div id="videoFrame" class="video-frame"><div id="ytPlayer"></div></div>
+      <div id="lyricsBox" class="lyrics-box">
+        <div style="font-size:2.5rem;margin-bottom:10px;">🎙️</div>
+        <div style="font-weight:700;color:var(--text);margin-bottom:6px;">Đang phát âm thanh chất lượng cao</div>
+        <div style="font-size:0.85rem;">Bấm nút "Video YouTube có hình" bên trên để xem hình ảnh video đồng bộ với cả phòng.</div>
+      </div>
+    </div>
 
-Chưa phát nhạc
-Bot Room Player
+    <div class="fp-progress">
+      <div class="fp-bar"><div id="fpBarFill" class="fp-bar-fill"></div></div>
+      <div class="fp-times"><span id="fpCur">00:00</span><span id="fpTot">00:00</span></div>
+    </div>
 
+    <div class="fp-controls">
+      <button onclick="sendControl('loop')">🔁</button>
+      <button onclick="sendControl('prev')">⏮️</button>
+      <button id="fpPauseBtn" class="play-big" onclick="sendControl('pause')">⏸️</button>
+      <button onclick="sendControl('skip')">⏭️</button>
+      <button onclick="sendControl('stop')">⏹️</button>
+    </div>
 
-⏸️
-⏭️
+    <div class="fp-vol">
+      <span>🔊</span>
+      <input type="range" min="10" max="200" value="100" onchange="sendControl('volume', { volume: Number(this.value) })" />
+      <span>100</span>
+    </div>
+  </div>
 
-🏠Home
-🔍Search
-📜Queue
-📻Radio
-💿Playlists
-👤Profile
-▼ Thu nhỏ
-Trình phát đồng bộ
-🤍
-Chưa phát nhạc
-—
-
-📺 Video YouTube có hình
-🎤 Lời bài hát / Đĩa nhạc
-🎙️
-Đang phát âm thanh chất lượng cao
-Bấm nút "Video YouTube có hình" bên trên để xem hình ảnh video đồng bộ với cả phòng.
-
-00:0000:00
-🔁
-⏮️
-⏸️
-⏭️
-⏹️
-🔊
-
-100
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://youtube.com"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
 
 
