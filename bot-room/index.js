@@ -891,25 +891,12 @@ flags: MessageFlags.IsComponentsV2
           ? [cleanUrl]
           : ['ytmsearch:' + cleanUrl, 'ytsearch:' + cleanUrl, 'scsearch:' + cleanUrl];
 
-        if (hasHttp && (cleanUrl.includes('youtu.be') || cleanUrl.includes('youtube.com') || cleanUrl.includes('spotify.com'))) {
-          try {
-            const pageResp = await fetch(cleanUrl, {
-              headers: { 'User-Agent': 'Mozilla/5.0' }
-            });
-            if (pageResp.ok) {
-              const html = await pageResp.text();
-              const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
-              if (titleMatch && titleMatch[1]) {
-                const rawTitle = titleMatch[1]
-                  .replace(/\s*-\s*YouTube$/i, '')
-                  .replace(/\s*\|\s*Spotify$/i, '')
-                  .trim();
-                if (rawTitle && rawTitle.toLowerCase() !== 'youtube') {
-                  candidates.push('scsearch:' + rawTitle, 'ytmsearch:' + rawTitle);
-                }
-              }
-            }
-          } catch (_) {}
+        if (hasHttp && (cleanUrl.includes('youtu.be/') || cleanUrl.includes('https://youtube.com'))) {
+          const idMatch = cleanUrl.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
+          if (idMatch && idMatch[1]) {
+            const videoId = idMatch[1];
+            candidates.push('ytsearch:' + videoId, 'ytmsearch:' + videoId, 'scsearch:' + videoId);
+          }
         }
 
         for (const item of candidates) {
