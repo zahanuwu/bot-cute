@@ -9,10 +9,13 @@ plugins:
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
     clients:
+      - TV
       - TVHTML5EMBEDDED
+      - ANDROID_VR
       - MWEB
       - WEB
-      - IOS
+    oauth:
+      enabled: true
   lavasrc:
     providers:
       - "ytmsearch:%QUERY%"
