@@ -812,7 +812,7 @@ volume: 85
 });
 }
 if (!player.connected) await player.connect();
-const isUrl = /^https?:\\/\\//i.test(query);
+const isUrl = query.startsWith('http://') || query.startsWith('https://');
 const res = await player.search({ query: isUrl ? query : `ytsearch:${query}` }, interaction.user);
 if (!res || !res.tracks.length) {
 return interaction.editReply('❌ Không tìm thấy bài hát hoặc video YouTube/Spotify phù hợp!');
