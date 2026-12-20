@@ -852,7 +852,45 @@ flags: MessageFlags.IsComponentsV2
 }
 // --- 3. XỬ LÝ MODAL ---
 if (interaction.isModalSubmit()) {
-if (interaction.customId === 'modal_play_music') {
+        if (!player.connected) await player.connect();
+        const isUrl = query.startsWith('http://') || query.startsWith('https://');
+        let res = null;
+        let searchQueries = isUrl
+          ? [query]
+          : ['ytsearch:' + query, 'ytmsearch:' + query, 'scsearch:' + query];
+
+        // Nếu dán link YouTube/Spotify, lấy thêm tên bài qua oEmbed để dự phòng nếu Lavalink bị chặn IP
+        if (isUrl && (query.includes('youtu.be') || query.includes('youtube.com') || query.includes('spotify.com'))) {
+          try {
+            const oembedApi = query.includes('spotify.com')
+              ? 'https://spotify.com' + encodeURIComponent(query)
+              : 'https://youtube.com' + encodeURIComponent(query);
+            const metaRes = await fetch(oembedApi);
+            if (metaRes.ok) {
+              const meta = await metaRes.json();
+              if (meta && meta.title) {
+                const cleanTitle = meta.author_name ? meta.title + ' ' + meta.author_name : meta.title;
+                searchQueries.push('ytmsearch:' + cleanTitle, 'scsearch:' + cleanTitle);
+              }
+            }
+          } catch (_) {}
+        }
+
+        for (const q of searchQueries) {
+          try {
+            const attempt = await player.search({ query: q }, interaction.user);
+            if (attempt && attempt.tracks && attempt.tracks.length > 0) {
+              res = attempt;
+              break;
+            }
+          } catch (searchErr) {
+            console.error('Lỗi tìm kiếm nguồn ' + q + ':', searchErr.message);
+          }
+        }
+
+        if (!res || !res.tracks || !res.tracks.length) {
+          return interaction.editReply('❌ Không tìm thấy bài hát phù hợp trên YouTube / SoundCloud!');
+        }
 await interaction.deferReply({ ephemeral: true });
 const query = interaction.fields.getTextInputValue('music_query').trim();
 try {
