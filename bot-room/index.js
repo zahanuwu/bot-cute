@@ -603,7 +603,7 @@ parent: category.id
 db.config.categoryId = category.id;
 db.config.createChannelId = createCh.id;
 saveDB();
-return interaction.reply({ content: `📜 Hàng đợi (${tracks.length} bài):\n${list}`, ephemeral: true });
+      return interaction.editReply(`✅ Đã thiết lập xong!\n• Category: **${category.name}**\n• Kênh tạo phòng: <#${createCh.id}>`);
 }
 if (interaction.commandName === 'voice') {
 const vc = interaction.member.voice?.channel;
@@ -771,11 +771,13 @@ await player.setRepeatMode(nextMode);
 return interaction.update(buildModernPlayerV2(player));
 }
 if (interaction.customId === 'music_queue') {
-const tracks = player.queue.tracks;
-if (!tracks.length) return interaction.reply({ content: '📜 Hàng đợi đang trống.', ephemeral: true });
-const list = tracks
-.slice(0, 10)
-.map((t, i) => `**${i + 1}.** [${t.info.title}](${t.info.uri}) (${formatDuration(t.info.duration)})`) .join('\n'); return interaction.reply({ content: 📜 Hàng đợi (${tracks.length} bài):\n${list}`, ephemeral: true });
+  const tracks = player.queue.tracks;
+  if (!tracks.length) return interaction.reply({ content: '📜 Hàng đợi đang trống.', ephemeral: true });
+  const list = tracks
+    .slice(0, 10)
+    .map((t, i) => `**${i + 1}.** [${t.info.title}](${t.info.uri}) (${formatDuration(t.info.duration)})`)
+    .join('\n');
+  return interaction.reply({ content: `📜 Hàng đợi (${tracks.length} bài):\n${list}`, ephemeral: true });
 }
 if (interaction.customId === 'music_stop') {
 clearProgressUpdater(channel.id);
@@ -816,13 +818,13 @@ if (!res || !res.tracks.length) {
 return interaction.editReply('❌ Không tìm thấy bài hát hoặc video YouTube/Spotify phù hợp!');
 }
 if (res.loadType === 'playlist') {
-await player.queue.add(res.tracks);
-if (!player.playing && !player.paused) await player.play();
-return interaction.editReply(`✅ Đã thêm playlist **${res.playlist?.name || 'Danh sách phát'}**` (${res.tracks.length} bài)!);
+  await player.queue.add(res.tracks);
+  if (!player.playing && !player.paused) await player.play();
+  return interaction.editReply(`✅ Đã thêm playlist **${res.playlist?.name || 'Danh sách phát'}** (${res.tracks.length} bài)!`);
 } else {
-await player.queue.add(res.tracks[0]);
-if (!player.playing && !player.paused) await player.play();
-`return interaction.editReply(✅ Đã thêm: **${res.tracks[0].info.title}**`);
+  await player.queue.add(res.tracks[0]);
+  if (!player.playing && !player.paused) await player.play();
+  return interaction.editReply(`✅ Đã thêm: **${res.tracks[0].info.title}**`);
 }
 } catch (e) {
 return interaction.editReply('❌ Lỗi kết nối Lavalink, kiểm tra cấu hình trong .env.');
@@ -831,95 +833,96 @@ return interaction.editReply('❌ Lỗi kết nối Lavalink, kiểm tra cấu h
 if (!channel || !db.activeRooms[channel.id] || !isRoomManager(channel.id, interaction.user.id)) return;
 const room = db.activeRooms[channel.id];
 if (interaction.customId === 'modal_rename') {
-const newName = interaction.fields.getTextInputValue('input_name').trim();
-if (containsBadWord(newName)) {
-return interaction.reply({ content: '🚫 Tên phòng chứa từ ngữ hoặc liên kết bị cấm!', ephemeral: true });
-}
-await channel.setName(newName);
-return interaction.reply({ content: ✅ Đã đổi tên phòng thành: `**${newName}**`, ephemeral: true });
+  const newName = interaction.fields.getTextInputValue('input_name').trim();
+  if (containsBadWord(newName)) {
+    return interaction.reply({ content: '🚫 Tên phòng chứa từ ngữ hoặc liên kết bị cấm!', ephemeral: true });
+  }
+  await channel.setName(newName);
+  return interaction.reply({ content: `✅ Đã đổi tên phòng thành: **${newName}**`, ephemeral: true });
 }
 if (interaction.customId === 'modal_limit') {
-const num = parseInt(interaction.fields.getTextInputValue('input_limit'), 10);
-if (isNaN(num) || num < 0 || num > 99) {
-return interaction.reply({ content: '❌ Nhập số từ 0 đến 99.', ephemeral: true });
-}
-await channel.setUserLimit(num);
-return interaction.reply({ content: ✅ Giới hạn người: `**${num === 0 ? 'Không giới hạn' : num + ' người'}**`, ephemeral: true });
+  const num = parseInt(interaction.fields.getTextInputValue('input_limit'), 10);
+  if (isNaN(num) || num < 0 || num > 99) {
+    return interaction.reply({ content: '❌ Nhập số từ 0 đến 99.', ephemeral: true });
+  }
+  await channel.setUserLimit(num);
+  return interaction.reply({ content: `✅ Giới hạn người: **${num === 0 ? 'Không giới hạn' : num + ' người'}**`, ephemeral: true });
 }
 if (interaction.customId === 'modal_status') {
-const st = interaction.fields.getTextInputValue('input_status') || '';
-await client.rest.put(`/channels/${channel.id}/voice-status`, { body: { status: st } });
-return interaction.reply({ content: st ? ✅ Đã đổi trạng thái: `**${st}**` : '✅ Đã xóa trạng thái.', ephemeral: true });
+  const st = interaction.fields.getTextInputValue('input_status') || '';
+  await client.rest.put(`/channels/${channel.id}/voice-status`, { body: { status: st } });
+  return interaction.reply({ content: st ? `✅ Đã đổi trạng thái: **${st}**` : '✅ Đã xóa trạng thái.', ephemeral: true });
 }
 if (interaction.customId === 'modal_pin') {
-const pin = interaction.fields.getTextInputValue('input_pin').trim();
-if (pin && !/^\d{4}$/.test(pin)) {
-return interaction.reply({ content: '❌ Mã PIN phải gồm đúng 4 chữ số (VD: 1234) hoặc để trống để tắt.', ephemeral: true });
-}
-room.pin = pin;
-saveDB();
-return interaction.reply({ content: pin ? 🔑 Đã đặt mã PIN phòng: \${pin}`` : '🔓 Đã xóa mã PIN phòng.', ephemeral: true });
+  const pin = interaction.fields.getTextInputValue('input_pin').trim();
+  if (pin && !/^\d{4}$/.test(pin)) {
+    return interaction.reply({ content: '❌ Mã PIN phải gồm đúng 4 chữ số (VD: 1234) hoặc để trống để tắt.', ephemeral: true });
+  }
+  room.pin = pin;
+  saveDB();
+  return interaction.reply({ content: pin ? `🔑 Đã đặt mã PIN phòng: ${pin}` : '🔓 Đã xóa mã PIN phòng.', ephemeral: true });
 }
 if (interaction.customId === 'modal_bio') {
-const bio = interaction.fields.getTextInputValue('input_bio').trim();
-room.bio = bio;
-saveDB();
-const pinMsg = await channel.send(`📌 **Nội quy / Ghi chú phòng:** ${bio}`);
-await pinMsg.pin().catch(() => {});
-return interaction.reply({ content: '📌 Đã ghim ghi chú lên đầu phòng!', ephemeral: true });
+  const bio = interaction.fields.getTextInputValue('input_bio').trim();
+  room.bio = bio;
+  saveDB();
+  const pinMsg = await channel.send(`📌 **Nội quy / Ghi chú phòng:** ${bio}`);
+  await pinMsg.pin().catch(() => {});
+  return interaction.reply({ content: '📌 Đã ghim ghi chú lên đầu phòng!', ephemeral: true });
 }
 if (interaction.customId === 'modal_poll') {
-const q = interaction.fields.getTextInputValue('poll_q').trim();
-const opts = interaction.fields
-.getTextInputValue('poll_opts')
-.split('|')
-.map((s) => s.trim())
-.filter(Boolean)
-.slice(0, 5);
-const emojis = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
-const desc = opts.map((o, i) => `${emojis[i]} ${o}`).join('\n');
-const pollMsg = await channel.send({
-embeds: [new EmbedBuilder().setColor('#5865F2').setTitle(`📊 Bình chọn: ${q}`).setDescription(desc)]
-});
-for (let i = 0; i < opts.length; i++) await pollMsg.react(emojis[i]).catch(() => {});
-return interaction.reply({ content: '📊 Đã tạo bình chọn!', ephemeral: true });
+  const q = interaction.fields.getTextInputValue('poll_q').trim();
+  const opts = interaction.fields
+    .getTextInputValue('poll_opts')
+    .split('|')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 5);
+  const emojis = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
+  const desc = opts.map((o, i) => `${emojis[i]} ${o}`).join('\n');
+  const pollMsg = await channel.send({
+    embeds: [new EmbedBuilder().setColor('#5865F2').setTitle(`📊 Bình chọn: ${q}`).setDescription(desc)]
+  });
+  for (let i = 0; i < opts.length; i++) await pollMsg.react(emojis[i]).catch(() => {});
+  return interaction.reply({ content: '📊 Đã tạo bình chọn!', ephemeral: true });
 }
 if (interaction.customId === 'modal_lfm') {
-const note = interaction.fields.getTextInputValue('lfm_note').trim();
-const lfmChannelId = process.env.LFM_CHANNEL_ID;
-const lfmCh = lfmChannelId ? interaction.guild.channels.cache.get(lfmChannelId) : null;
-if (!lfmCh) {
-return interaction.reply({ content: '❌ Admin chưa cấu hình LFM_CHANNEL_ID trong .env.', ephemeral: true });
+  const note = interaction.fields.getTextInputValue('lfm_note').trim();
+  const lfmChannelId = process.env.LFM_CHANNEL_ID;
+  const lfmCh = lfmChannelId ? interaction.guild.channels.cache.get(lfmChannelId) : null;
+  if (!lfmCh) {
+    return interaction.reply({ content: '❌ Admin chưa cấu hình LFM_CHANNEL_ID trong .env.', ephemeral: true });
+  }
+  const btn = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`lfm_join_${channel.id}`).setLabel('Tham gia phòng ngay').setEmoji('🎮').setStyle(ButtonStyle.Success)
+  );
+  await lfmCh.send({
+    content: `📣 <@${interaction.user.id}> đang tìm đồng đội tại **${channel.name}** (${channel.members.size} người): **${note}**`,
+    components: [btn]
+  });
+  return interaction.reply({ content: `📣 Đã đăng thông báo tìm đồng đội sang <#${lfmCh.id}>!`, ephemeral: true });
 }
-const btn = new ActionRowBuilder().addComponents(
-new ButtonBuilder().setCustomId(`lfm_join_${channel.id}`).setLabel('Tham gia phòng ngay').setEmoji('🎮').setStyle(ButtonStyle.Success)
-);
-await lfmCh.send({
-content: `📣 <@${interaction.user.id}> đang tìm đồng đội tại **${channel.name}** (${channel.members.size} người): **${note}**,
-components: [btn]
-});
-return interaction.reply({ content: 📣 Đã đăng thông báo tìm đồng đội sang <#${lfmCh.id}>!`, ephemeral: true });
 }
-}
+
 // --- 4. XỬ LÝ MENU THẢ XUỐNG ---
 if (interaction.isStringSelectMenu()) {
-if (!channel || !db.activeRooms[channel.id]) return;
-const room = db.activeRooms[channel.id];
-const choice = interaction.values[0];
-if (choice === 'claim') {
-if (interaction.member.voice?.channelId !== channel.id) {
-return interaction.reply({ content: '❌ Bạn phải ở trong phòng này mới nhận quyền được!', ephemeral: true });
-}
+  if (!channel || !db.activeRooms[channel.id]) return;
+  const room = db.activeRooms[channel.id];
+  const choice = interaction.values[0];
+  if (choice === 'claim') {
+    if (interaction.member.voice?.channelId !== channel.id) {
+      return interaction.reply({ content: '❌ Bạn phải ở trong phòng này mới nhận quyền được!', ephemeral: true });
+    }
 if (channel.members.has(room.ownerId)) {
-return interaction.reply({ content: ❌ Chủ phòng (`<@${room.ownerId}>`) vẫn đang ở trong phòng!, ephemeral: true });
+  return interaction.reply({ content: `❌ Chủ phòng (<@${room.ownerId}>) vẫn đang ở trong phòng!`, ephemeral: true });
 }
 room.ownerId = interaction.user.id;
 saveDB();
 await channel.permissionOverwrites.edit(interaction.user.id, {
-ViewChannel: true,
-Connect: true,
-ManageChannels: true,
-MoveMembers: true
+  ViewChannel: true,
+  Connect: true,
+  ManageChannels: true,
+  MoveMembers: true
 });
 await interaction.message.edit(buildRoomControlPanel(channel.id));
 return interaction.reply({ content: '👑 Bạn đã nhận quyền chủ phòng!', ephemeral: true });
