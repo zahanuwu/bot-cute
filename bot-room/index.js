@@ -530,6 +530,7 @@ bio: '',
 rejectCounts: {},
 tempBlockedUntil: {}
 };
+db.userRoomPrefs[member.id] = { ...(db.userRoomPrefs[member.id] || {}), lastRoomId: createdChannel.id };
 saveDB();
 await member.voice.setChannel(createdChannel);
 await createdChannel.send(buildRoomControlPanel(createdChannel.id));
@@ -589,13 +590,11 @@ sharedState.updateTrack(leftChannel.id, null);
 playerMessages.delete(leftChannel.id);
 await player.destroy();
 }
-if (room.textChannelId) {
-const txtCh = guild.channels.cache.get(room.textChannelId);
-if (txtCh) await txtCh.delete().catch(() => {});
-}
-delete db.activeRooms[leftChannel.id];
+room.isHiddenSleeping = true;
+room.savedOverwrites = leftChannel.permissionOverwrites.cache.map(p => ({ id: p.id, allow: p.allow.bitfield.toString(), deny: p.deny.bitfield.toString(), type: p.type }));
+db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), lastRoomId: leftChannel.id };
+await leftChannel.permissionOverwrites.set([{ id: guild.id, deny: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.Connect] }]).catch(() => {});
 saveDB();
-await leftChannel.delete().catch(() => {});
 } catch (e) {
 console.error('Lỗi xóa phòng trống:', e);
 }
