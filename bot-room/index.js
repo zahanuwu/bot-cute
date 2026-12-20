@@ -1230,7 +1230,7 @@ ephemeral: true
 }
   // Các Sub-menu
   if (interaction.customId === 'sub_prefix') {
-    const cleanName = channel.name.replace(/^[^a-zA-Z0-9À-ỹ]+/, '').trim();
+    const cleanName = channel.name.replace(/^(🍵・|🎮・|🎵・|💤・|📚・)/, '').trim();
     const newName = choice + cleanName;
     await channel.setName(newName);
     db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), name: newName };
