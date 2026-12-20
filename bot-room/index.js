@@ -91,6 +91,8 @@ client.lavalink = new LavalinkManager({
 });
 
 client.on('raw', (d) => client.lavalink.sendRawData(d));
+client.lavalink.nodeManager.on('error', (node, error) => console.error(`⚠️ Lỗi Lavalink (${node.id}):`, error.message));
+client.lavalink.nodeManager.on('disconnect', (node, reason) => console.warn(`⚠️ Lavalink ngắt kết nối (${node.id}):`, reason?.reason || '1006'));
 
 // ==========================================
 // BẢNG ĐIỀU KHIỂN PHÒNG (VOICEMASTER + A–I)
