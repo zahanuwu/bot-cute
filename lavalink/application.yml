@@ -13,7 +13,7 @@ plugins:
       - MWEB
       - WEB
       - IOS
- lavasrc:
+   lavasrc:
     providers:
       - "ytmsearch:%QUERY%"
       - "ytsearch:%QUERY%"
