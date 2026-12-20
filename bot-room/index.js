@@ -323,6 +323,11 @@ console.error('❌ Lỗi gửi thẻ trình phát:', err);
 }
 });
 client.lavalink.on('queueEnd', async (player) => {
+client.lavalink.on('trackError', async (player, track, payload) => {
+  console.error('❌ Lỗi phát audio:', payload?.exception?.message || payload);
+  const vc = client.channels.cache.get(player.voiceChannelId);
+  if (vc) vc.send('⚠ Không phát được luồng âm thanh bài này (' + (payload?.exception?.message || 'Nguồn bị chặn') + ').').catch(() => {});
+});
 // Hỗ trợ chế độ Radio (Autoplay) từ Web Activity
 if (sharedState.radioRooms.has(player.voiceChannelId) && player.queue.previous.length > 0) {
 const lastTrack = player.queue.previous[0];
