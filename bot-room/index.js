@@ -410,22 +410,14 @@ for (const guild of client.guilds.cache.values()) {
     await guild.commands.create(c).catch(() => {});
   }
 }
-// Khôi phục & dọn dẹp phòng tạm thời nếu bot vừa restart
-for (const [channelId, roomData] of Object.entries(db.activeRooms)) {
-const ch = client.channels.cache.get(channelId);
-if (!ch) {
-delete db.activeRooms[channelId];
-continue;
-}
-const humans = ch.members.filter((m) => !m.user.bot);
-if (humans.size === 0) {
-if (roomData.textChannelId) {
-const txt = client.channels.cache.get(roomData.textChannelId);
-if (txt) await txt.delete().catch(() => {});
-}
-delete db.activeRooms[channelId];
-await ch.delete().catch(() => {});
-}
+for (const [id, data] of Object.entries(db.activeRooms)) {
+  const vc = client.channels.cache.get(id);
+  if (!vc) { delete db.activeRooms[id]; continue; }
+  if (data.isHiddenSleeping) continue;
+  if (vc.members.filter(m => !m.user.bot).size === 0) {
+    data.isHiddenSleeping = true;
+    await vc.permissionOverwrites.set([{ id: vc.guild.id, deny: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.Connect] }]).catch(() => {});
+  }
 }
 saveDB();
 });
