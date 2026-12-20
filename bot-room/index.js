@@ -607,8 +607,20 @@ await leftChannel.send({ content: leaveText }).catch(() => {});
 if (member.id === room.ownerId) {
 const nextOwner = humans.first();
 if (nextOwner) {
-room.ownerId = nextOwner.id;
+db.userRoomPrefs[room.ownerId] = {
+  ...(db.userRoomPrefs[room.ownerId] || {}),
+  name: leftChannel.name,
+  limit: leftChannel.userLimit,
+  bitrate: leftChannel.bitrate,
+  region: leftChannel.rtcRegion
+};
+if (room.textChannelId) {
+  const txtCh = guild.channels.cache.get(room.textChannelId);
+  if (txtCh) await txtCh.delete().catch(() => {});
+}
+delete db.activeRooms[leftChannel.id];
 saveDB();
+await leftChannel.delete().catch(() => {});
 await leftChannel.permissionOverwrites.edit(nextOwner.id, {
 ViewChannel: true,
 Connect: true,
@@ -884,6 +896,8 @@ if (interaction.customId === 'modal_rename') {
     return interaction.reply({ content: '🚫 Tên phòng chứa từ ngữ hoặc liên kết bị cấm!', ephemeral: true });
   }
   await channel.setName(newName);
+  db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), name: newName };
+saveDB();
   return interaction.reply({ content: `✅ Đã đổi tên phòng thành: **${newName}**`, ephemeral: true });
 }
 if (interaction.customId === 'modal_limit') {
@@ -892,6 +906,8 @@ if (interaction.customId === 'modal_limit') {
     return interaction.reply({ content: '❌ Nhập số từ 0 đến 99.', ephemeral: true });
   }
   await channel.setUserLimit(num);
+  db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), limit: num };
+saveDB();
   return interaction.reply({ content: `✅ Giới hạn người: **${num === 0 ? 'Không giới hạn' : num + ' người'}**`, ephemeral: true });
 }
 if (interaction.customId === 'modal_status') {
