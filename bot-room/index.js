@@ -884,7 +884,7 @@ flags: MessageFlags.IsComponentsV2
           const oembedHost = rawInput.includes('spotify.com')
             ? 'https://spotify.com'
             : 'https://youtube.com';
-          const metaEndpoint = `https://${oembedHost}/oembed?format=json&url=${encodeURIComponent(rawInput)}`;
+          const metaEndpoint = `${oembedHost}/oembed?format=json&url=${encodeURIComponent(rawInput)}`;
           const metaResp = await fetch(metaEndpoint);
           if (metaResp.ok) {
             const info = await metaResp.json();
