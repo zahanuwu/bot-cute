@@ -403,7 +403,11 @@ new SlashCommandBuilder()
 .setName('topvoice')
 .setDescription('Xem bảng xếp hạng thời gian treo phòng thoại')
 ];
-for(const c of commands){await client.application.commands.create(c);}
+for (const guild of client.guilds.cache.values()) {
+  for (const c of commands) {
+    await guild.commands.create(c).catch(() => {});
+  }
+}
 // Khôi phục & dọn dẹp phòng tạm thời nếu bot vừa restart
 for (const [channelId, roomData] of Object.entries(db.activeRooms)) {
 const ch = client.channels.cache.get(channelId);
