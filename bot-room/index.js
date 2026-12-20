@@ -497,7 +497,7 @@ tempBlockedUntil: {}
 };
 saveDB();
 await member.voice.setChannel(createdChannel);
-await createdChannel.send(buildRoomControlPanel(member.id));
+await createdChannel.send(buildRoomControlPanel(createdChannel.id));
 // Cấp role Listener ngay nếu là lần đầu vào voice
 const stats = db.voiceStats[member.id] || { totalSeconds: 0 };
 await updateVoiceRoleForMember(member, stats.totalSeconds);
@@ -814,7 +814,7 @@ guildId: interaction.guildId,
 voiceChannelId: channel.id,
 textChannelId: channel.id,
 selfDeaf: true,
-volume: 85
+volume: 150
 });
 }
 if (!player.connected) await player.connect();
