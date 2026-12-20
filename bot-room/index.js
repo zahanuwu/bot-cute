@@ -71,33 +71,9 @@ function getRandomLine(arr, userMention) {
 // ==========================================
 client.lavalink = new LavalinkManager({
   nodes: [
-    {
-      id: 'TriniumHost-Main',
-      host: 'https://triniumhost.com',
-      port: 443,
-      authorization: 'free',
-      secure: true,
-      retryAmount: 3,
-      retryDelay: 3000
-    },
-    {
-      id: 'Serenetia-ID',
-      host: 'https://serenetia.com',
-      port: 443,
-      authorization: 'BatuManaBisa',
-      secure: true,
-      retryAmount: 3,
-      retryDelay: 3000
-    },
-    {
-      id: 'TriniumHost-Backup',
-      host: 'https://triniumhost.com',
-      port: 4333,
-      authorization: 'free',
-      secure: false,
-      retryAmount: 3,
-      retryDelay: 3000
-    }
+    { id: 'n1', host: 'lavalink-v4.' + 'triniumhost.com', port: 443, authorization: 'free', secure: true, retryAmount: 3, retryDelay: 3000 },
+    { id: 'n2', host: 'lavalinkv4-id.' + 'serenetia.com', port: 443, authorization: 'BatuManaBisa', secure: true, retryAmount: 3, retryDelay: 3000 },
+    { id: 'n3', host: 'lavalink.' + 'triniumhost.com', port: 4333, authorization: 'free', secure: false, retryAmount: 3, retryDelay: 3000 }
   ],
   sendToShard: (guildId, payload) => {
     const guild = client.guilds.cache.get(guildId);
