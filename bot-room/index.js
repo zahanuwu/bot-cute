@@ -590,23 +590,6 @@ sharedState.updateTrack(leftChannel.id, null);
 playerMessages.delete(leftChannel.id);
 await player.destroy();
 }
-room.isHiddenSleeping = true;
-room.savedOverwrites = leftChannel.permissionOverwrites.cache.map(p => ({ id: p.id, allow: p.allow.bitfield.toString(), deny: p.deny.bitfield.toString(), type: p.type }));
-db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), lastRoomId: leftChannel.id };
-await leftChannel.permissionOverwrites.set([{ id: guild.id, deny: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.Connect] }]).catch(() => {});
-saveDB();
-} catch (e) {
-console.error('Lỗi xóa phòng trống:', e);
-}
-return;
-}
-// Nếu vẫn còn người trong phòng -> Gửi câu tạm biệt ngẫu nhiên
-const leaveText = getRandomLine(LEAVE_MESSAGES, `<@${member.id}>`);
-await leftChannel.send({ content: leaveText }).catch(() => {});
-// Nếu chủ phòng thoát ra -> Tự động chuyển quyền cho người còn lại đầu tiên
-if (member.id === room.ownerId) {
-const nextOwner = humans.first();
-if (nextOwner) {
 db.userRoomPrefs[room.ownerId] = {
   ...(db.userRoomPrefs[room.ownerId] || {}),
   name: leftChannel.name,
@@ -621,6 +604,20 @@ if (room.textChannelId) {
 delete db.activeRooms[leftChannel.id];
 saveDB();
 await leftChannel.delete().catch(() => {});
+} catch (e) {
+console.error('Lỗi xóa phòng trống:', e);
+}
+return;
+}
+// Nếu vẫn còn người trong phòng -> Gửi câu tạm biệt ngẫu nhiên
+const leaveText = getRandomLine(LEAVE_MESSAGES, `<@${member.id}>`);
+await leftChannel.send({ content: leaveText }).catch(() => {});
+// Nếu chủ phòng thoát ra -> Tự động chuyển quyền cho người còn lại đầu tiên
+if (member.id === room.ownerId) {
+const nextOwner = humans.first();
+if (nextOwner) {
+room.ownerId = nextOwner.id;
+saveDB();
 await leftChannel.permissionOverwrites.edit(nextOwner.id, {
 ViewChannel: true,
 Connect: true,
