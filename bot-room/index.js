@@ -207,10 +207,10 @@ function formatDuration(ms) {
 }
 
 function buildProgressBar(current, total, length = 14) {
-  if (!total || total <= 0) return '🔴 LIVE';
-  const ratio = Math.min(Math.max(current / total, 0), 1);
-  const filled = Math.round(ratio * length);
-  return `${'▬'.repeat(filled)}●${'─'.repeat(Math.max(length - filled, 0))}`;
+  if (!total || total <= 0) return '🔴 LIVE';
+  const ratio = Math.min(Math.max(current / total, 0), 1);
+  const filled = Math.round(ratio * length);
+  return `${'▬'.repeat(filled)}●${'─'.repeat(Math.max(length - filled, 0))}`;
 }
 
 function buildModernPlayerV2(player) {
@@ -860,7 +860,6 @@ flags: MessageFlags.IsComponentsV2
     if (interaction.customId === 'modal_play_music') {
       await interaction.deferReply({ ephemeral: true });
       const rawInput = interaction.fields.getTextInputValue('music_query').trim();
-
       try {
         let audioPlayer = client.lavalink.getPlayer(interaction.guildId);
         if (!audioPlayer) {
@@ -880,24 +879,23 @@ flags: MessageFlags.IsComponentsV2
           ? [rawInput]
           : ['scsearch:' + rawInput, 'ytmsearch:' + rawInput, 'ytsearch:' + rawInput];
 
-        if (hasHttp && (rawInput.includes('youtu.be') || rawInput.includes('youtube.com') || rawInput.includes('spotify.com'))) {
-          try {
-            const oembedHost = rawInput.includes('spotify.com')
-              ? 'https://spotify.com'
-              : 'https://youtube.com';
-            const metaEndpoint = 'https://' + oembedHost + '/oembed?format=json&url=' + encodeURIComponent(rawInput);
-            const metaResp = await fetch(metaEndpoint);
-            if (metaResp.ok) {
-              const info = await metaResp.json();
-              if (info && info.title) {
-                const keyword = info.author_name ? info.title + ' ' + info.author_name : info.title;
-                // Ưu tiên SoundCloud trước để tránh YouTube chặn luồng âm thanh trên server Render
-                candidates = ['scsearch:' + keyword, 'ytmsearch:' + keyword, 'ytsearch:' + keyword];
-              }
+      if (hasHttp && (rawInput.includes('youtu.be') || rawInput.includes('youtube.com') || rawInput.includes('spotify.com'))) {
+        try {
+          const oembedHost = rawInput.includes('spotify.com')
+            ? 'https://spotify.com'
+            : 'https://youtube.com';
+          const metaEndpoint = `https://${oembedHost}/oembed?format=json&url=${encodeURIComponent(rawInput)}`;
+          const metaResp = await fetch(metaEndpoint);
+          if (metaResp.ok) {
+            const info = await metaResp.json();
+            if (info && info.title) {
+              const keyword = info.author_name ? info.title + ' ' + info.author_name : info.title;
+              candidates = ['scsearch:' + keyword, 'ytmsearch:' + keyword, 'ytsearch:' + keyword];
             }
-          } catch (_) {}
-        }
-
+          }
+        } catch (_) {}
+      }
+        
         for (const item of candidates) {
           try {
             const result = await audioPlayer.search({ query: item }, interaction.user);
