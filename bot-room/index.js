@@ -867,11 +867,27 @@ volume: 150
 });
 }
 if (!player.connected) await player.connect();
-const isUrl = query.startsWith('http://') || query.startsWith('https://');
-const res = await player.search({ query: isUrl ? query : `ytsearch:${query}` }, interaction.user);
-if (!res || !res.tracks.length) {
-return interaction.editReply('❌ Không tìm thấy bài hát hoặc video YouTube/Spotify phù hợp!');
-}
+        const isUrl = query.startsWith('http://') || query.startsWith('https://');
+        let res = null;
+        const searchQueries = isUrl
+          ? [query]
+          : ['ytsearch:' + query, 'ytmsearch:' + query, 'scsearch:' + query];
+
+        for (const q of searchQueries) {
+          try {
+            const attempt = await player.search({ query: q }, interaction.user);
+            if (attempt && attempt.tracks && attempt.tracks.length > 0) {
+              res = attempt;
+              break;
+            }
+          } catch (searchErr) {
+            console.error('Lỗi tìm kiếm nguồn ' + q + ':', searchErr.message);
+          }
+        }
+
+        if (!res || !res.tracks || !res.tracks.length) {
+          return interaction.editReply('❌ Không tìm thấy bài hát phù hợp trên YouTube / SoundCloud! (Nếu dùng link Spotify/YouTube, hãy kiểm tra lại cấu hình Lavalink node).');
+        }
 if (res.loadType === 'playlist') {
   await player.queue.add(res.tracks);
   if (!player.playing && !player.paused) await player.play();
