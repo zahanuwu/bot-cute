@@ -1,11 +1,17 @@
-// Tự động nạp CSS chuẩn & sửa lỗi dấu cách HTML nếu copy trên điện thoại
 (function fixLayout() {
-  if (document.body.innerHTML.includes('< div') || document.querySelector('style')?.textContent.includes('# 141311')) {
-    document.documentElement.innerHTML = document.documentElement.innerHTML
-      .replace(/<\s+(\/?[a-zA-Z0-9-]+)/g, '<$1')
-      .replace(/#\s+([0-9a-fA-F]{3,6})/g, '#$1')
-      .replace(/(\d)\s+(px|rem|vh|vw|deg|fr|s)\b/g, '$1$2')
-      .replace(/\.\s+([a-zA-Z_-]+)/g, '.$1');
+  const html = document.documentElement.innerHTML;
+  if (html.includes('< div') || html.includes('# 141311')) {
+    document.documentElement.innerHTML = html
+      .split('< ').join('<')
+      .split('</ ').join('</')
+      .split('# ').join('#')
+      .split('. ').join('.')
+      .split(' px').join('px')
+      .split(' rem').join('rem')
+      .split(' vh').join('vh')
+      .split(' deg').join('deg')
+      .split(' fr').join('fr')
+      .replace('https://youtube.com', 'https://youtube.com');
   }
 })();
 import { DiscordSDK } from 'https://esm.sh/@discord/embedded-app-sdk@1.4.0';
@@ -269,9 +275,9 @@ async function initActivity() {
         currentUser = {
           id: auth.user.id,
           username: auth.user.global_name || auth.user.username,
-avatar: auth.user.avatar
-? https://cdn.discordapp.com/avatars/${auth.user.id}/${auth.user.avatar}.png
-: 'https://cdn.discordapp.com/embed/avatars/0.png'
+        avatar: auth.user.avatar
+          ? `https://discordapp.com{auth.user.id}/${auth.user.avatar}.png`
+          : 'https://discordapp.com'
 };
 }
 }
