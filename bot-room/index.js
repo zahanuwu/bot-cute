@@ -884,12 +884,33 @@ flags: MessageFlags.IsComponentsV2
         }
         if (!audioPlayer.connected) await audioPlayer.connect();
 
-const hasHttp = rawInput.startsWith('http://') || rawInput.startsWith('https://');
-const cleanUrl = hasHttp ? rawInput.split('&')[0].split('?si=')[0] : rawInput;
-let foundTrack = null;
-const candidates = hasHttp
-  ? [cleanUrl]
-  : ['ytmsearch:' + cleanUrl, 'ytsearch:' + cleanUrl, 'scsearch:' + cleanUrl];
+        const hasHttp = rawInput.startsWith('http://') || rawInput.startsWith('https://');
+        const cleanUrl = hasHttp ? rawInput.split('&')[0].split('?si=')[0] : rawInput;
+        let foundTrack = null;
+        const candidates = hasHttp
+          ? [cleanUrl]
+          : ['ytmsearch:' + cleanUrl, 'ytsearch:' + cleanUrl, 'scsearch:' + cleanUrl];
+
+        if (hasHttp && (cleanUrl.includes('youtu.be') || cleanUrl.includes('youtube.com') || cleanUrl.includes('spotify.com'))) {
+          try {
+            const pageResp = await fetch(cleanUrl, {
+              headers: { 'User-Agent': 'Mozilla/5.0' }
+            });
+            if (pageResp.ok) {
+              const html = await pageResp.text();
+              const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
+              if (titleMatch && titleMatch[1]) {
+                const rawTitle = titleMatch[1]
+                  .replace(/\s*-\s*YouTube$/i, '')
+                  .replace(/\s*\|\s*Spotify$/i, '')
+                  .trim();
+                if (rawTitle && rawTitle.toLowerCase() !== 'youtube') {
+                  candidates.push('scsearch:' + rawTitle, 'ytmsearch:' + rawTitle);
+                }
+              }
+            }
+          } catch (_) {}
+        }
 
         for (const item of candidates) {
           try {
