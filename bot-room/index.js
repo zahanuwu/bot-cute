@@ -239,6 +239,8 @@ new ButtonBuilder().setCustomId('music_launch_activity').setLabel('Mở trình p
 );
 const row2 = new ActionRowBuilder().addComponents(
 new ButtonBuilder().setCustomId('music_loop').setEmoji(loopIcon).setStyle(ButtonStyle.Secondary),
+new ButtonBuilder().setCustomId('music_vol_down').setEmoji('🔉').setStyle(ButtonStyle.Secondary),
+new ButtonBuilder().setCustomId('music_vol_up').setLabel(`${player.volume || 150}%`).setEmoji('🔊').setStyle(ButtonStyle.Secondary),
 new ButtonBuilder().setCustomId('music_queue').setLabel(`Hàng đợi (${player.queue.tracks.length})`).setEmoji('📜').setStyle(ButtonStyle.Secondary),
 new ButtonBuilder().setCustomId('music_stop').setEmoji('⏹️').setStyle(ButtonStyle.Danger)
 );
@@ -770,6 +772,12 @@ return interaction.reply({ content: '⏮️ Đã phát lại từ đầu bài!',
 }
 await player.play({ clientData: { previousTrack: prev } });
 return interaction.reply({ content: '⏮️ Đã quay lại bài trước!', ephemeral: true });
+}
+if (interaction.customId === 'music_vol_down' || interaction.customId === 'music_vol_up') {
+  const step = interaction.customId === 'music_vol_up' ? 20 : -20;
+  const nextVol = Math.min(200, Math.max(10, (player.volume || 150) + step));
+  await player.setVolume(nextVol);
+  return interaction.update(buildModernPlayerV2(player));
 }
 if (interaction.customId === 'music_loop') {
 const nextMode = player.repeatMode === 'off' ? 'track' : player.repeatMode === 'track' ? 'queue' : 'off';
