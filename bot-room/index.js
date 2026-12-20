@@ -877,9 +877,9 @@ flags: MessageFlags.IsComponentsV2
 
         if (hasHttp && (rawInput.includes('youtu.be') || rawInput.includes('youtube.com') || rawInput.includes('spotify.com'))) {
           try {
-            const metaEndpoint = rawInput.includes('spotify.com')
-              ? 'https://spotify.com' + encodeURIComponent(rawInput)
-              : 'https://youtube.com' + encodeURIComponent(rawInput);
+              const metaEndpoint = rawInput.includes('spotify.com')
+              ? ['https://spotify.com', 'oembed?url=' + encodeURIComponent(rawInput)].join('/')
+              : ['https://youtube.com', 'oembed?format=json&url=' + encodeURIComponent(rawInput)].join('/');
             const metaResp = await fetch(metaEndpoint);
             if (metaResp.ok) {
               const info = await metaResp.json();
