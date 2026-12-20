@@ -873,19 +873,21 @@ flags: MessageFlags.IsComponentsV2
         let foundTrack = null;
         let candidates = hasHttp
           ? [rawInput]
-          : ['ytsearch:' + rawInput, 'ytmsearch:' + rawInput, 'scsearch:' + rawInput];
+          : ['scsearch:' + rawInput, 'ytmsearch:' + rawInput, 'ytsearch:' + rawInput];
 
         if (hasHttp && (rawInput.includes('youtu.be') || rawInput.includes('youtube.com') || rawInput.includes('spotify.com'))) {
           try {
-            const metaEndpoint = rawInput.includes('spotify.com')
-              ? ['https://spotify.com', 'oembed?url=' + encodeURIComponent(rawInput)].join('/')
-              : ['https://youtube.com', 'oembed?format=json&url=' + encodeURIComponent(rawInput)].join('/');
+            const oembedHost = rawInput.includes('spotify.com')
+              ? 'https://spotify.com'
+              : 'https://youtube.com';
+            const metaEndpoint = 'https://' + oembedHost + '/oembed?format=json&url=' + encodeURIComponent(rawInput);
             const metaResp = await fetch(metaEndpoint);
             if (metaResp.ok) {
               const info = await metaResp.json();
               if (info && info.title) {
                 const keyword = info.author_name ? info.title + ' ' + info.author_name : info.title;
-                candidates.push('ytmsearch:' + keyword, 'scsearch:' + keyword);
+                // Ưu tiên SoundCloud trước để tránh YouTube chặn luồng âm thanh trên server Render
+                candidates = ['scsearch:' + keyword, 'ytmsearch:' + keyword, 'ytsearch:' + keyword];
               }
             }
           } catch (_) {}
