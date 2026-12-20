@@ -850,95 +850,76 @@ flags: MessageFlags.IsComponentsV2
 }
 }
 }
-// --- 3. XỬ LÝ MODAL ---
-if (interaction.isModalSubmit()) {
-        if (!player.connected) await player.connect();
-        const isUrl = query.startsWith('http://') || query.startsWith('https://');
-        let res = null;
-        let searchQueries = isUrl
-          ? [query]
-          : ['ytsearch:' + query, 'ytmsearch:' + query, 'scsearch:' + query];
+  // --- 3. XỬ LÝ MODAL ---
+  if (interaction.isModalSubmit()) {
+    if (interaction.customId === 'modal_play_music') {
+      await interaction.deferReply({ ephemeral: true });
+      const rawInput = interaction.fields.getTextInputValue('music_query').trim();
 
-        // Nếu dán link YouTube/Spotify, lấy thêm tên bài qua oEmbed để dự phòng nếu Lavalink bị chặn IP
-        if (isUrl && (query.includes('youtu.be') || query.includes('youtube.com') || query.includes('spotify.com'))) {
+      try {
+        let audioPlayer = client.lavalink.getPlayer(interaction.guildId);
+        if (!audioPlayer) {
+          audioPlayer = client.lavalink.createPlayer({
+            guildId: interaction.guildId,
+            voiceChannelId: channel.id,
+            textChannelId: channel.id,
+            selfDeaf: true,
+            volume: 150
+          });
+        }
+        if (!audioPlayer.connected) await audioPlayer.connect();
+
+        const hasHttp = rawInput.startsWith('http://') || rawInput.startsWith('https://');
+        let foundTrack = null;
+        let candidates = hasHttp
+          ? [rawInput]
+          : ['ytsearch:' + rawInput, 'ytmsearch:' + rawInput, 'scsearch:' + rawInput];
+
+        if (hasHttp && (rawInput.includes('youtu.be') || rawInput.includes('youtube.com') || rawInput.includes('spotify.com'))) {
           try {
-            const oembedApi = query.includes('spotify.com')
-              ? 'https://spotify.com' + encodeURIComponent(query)
-              : 'https://youtube.com' + encodeURIComponent(query);
-            const metaRes = await fetch(oembedApi);
-            if (metaRes.ok) {
-              const meta = await metaRes.json();
-              if (meta && meta.title) {
-                const cleanTitle = meta.author_name ? meta.title + ' ' + meta.author_name : meta.title;
-                searchQueries.push('ytmsearch:' + cleanTitle, 'scsearch:' + cleanTitle);
+            const metaEndpoint = rawInput.includes('spotify.com')
+              ? 'https://spotify.com' + encodeURIComponent(rawInput)
+              : 'https://youtube.com' + encodeURIComponent(rawInput);
+            const metaResp = await fetch(metaEndpoint);
+            if (metaResp.ok) {
+              const info = await metaResp.json();
+              if (info && info.title) {
+                const keyword = info.author_name ? info.title + ' ' + info.author_name : info.title;
+                candidates.push('ytmsearch:' + keyword, 'scsearch:' + keyword);
               }
             }
           } catch (_) {}
         }
 
-        for (const q of searchQueries) {
+        for (const item of candidates) {
           try {
-            const attempt = await player.search({ query: q }, interaction.user);
-            if (attempt && attempt.tracks && attempt.tracks.length > 0) {
-              res = attempt;
+            const result = await audioPlayer.search({ query: item }, interaction.user);
+            if (result && result.tracks && result.tracks.length > 0) {
+              foundTrack = result;
               break;
             }
-          } catch (searchErr) {
-            console.error('Lỗi tìm kiếm nguồn ' + q + ':', searchErr.message);
+          } catch (err) {
+            console.error('Search failed for ' + item + ':', err.message);
           }
         }
 
-        if (!res || !res.tracks || !res.tracks.length) {
+        if (!foundTrack || !foundTrack.tracks || !foundTrack.tracks.length) {
           return interaction.editReply('❌ Không tìm thấy bài hát phù hợp trên YouTube / SoundCloud!');
         }
-await interaction.deferReply({ ephemeral: true });
-const query = interaction.fields.getTextInputValue('music_query').trim();
-try {
-let player = client.lavalink.getPlayer(interaction.guildId);
-if (!player) {
-player = client.lavalink.createPlayer({
-guildId: interaction.guildId,
-voiceChannelId: channel.id,
-textChannelId: channel.id,
-selfDeaf: true,
-volume: 150
-});
-}
-if (!player.connected) await player.connect();
-        const isUrl = query.startsWith('http://') || query.startsWith('https://');
-        let res = null;
-        const searchQueries = isUrl
-          ? [query]
-          : ['ytsearch:' + query, 'ytmsearch:' + query, 'scsearch:' + query];
 
-        for (const q of searchQueries) {
-          try {
-            const attempt = await player.search({ query: q }, interaction.user);
-            if (attempt && attempt.tracks && attempt.tracks.length > 0) {
-              res = attempt;
-              break;
-            }
-          } catch (searchErr) {
-            console.error('Lỗi tìm kiếm nguồn ' + q + ':', searchErr.message);
-          }
+        if (foundTrack.loadType === 'playlist') {
+          await audioPlayer.queue.add(foundTrack.tracks);
+          if (!audioPlayer.playing && !audioPlayer.paused) await audioPlayer.play();
+          return interaction.editReply('✅ Đã thêm playlist **' + (foundTrack.playlist?.name || 'Danh sách phát') + '** (' + foundTrack.tracks.length + ' bài)!');
+        } else {
+          await audioPlayer.queue.add(foundTrack.tracks[0]);
+          if (!audioPlayer.playing && !audioPlayer.paused) await audioPlayer.play();
+          return interaction.editReply('✅ Đã thêm: **' + foundTrack.tracks[0].info.title + '**');
         }
-
-        if (!res || !res.tracks || !res.tracks.length) {
-          return interaction.editReply('❌ Không tìm thấy bài hát phù hợp trên YouTube / SoundCloud! (Nếu dùng link Spotify/YouTube, hãy kiểm tra lại cấu hình Lavalink node).');
-        }
-if (res.loadType === 'playlist') {
-  await player.queue.add(res.tracks);
-  if (!player.playing && !player.paused) await player.play();
-  return interaction.editReply(`✅ Đã thêm playlist **${res.playlist?.name || 'Danh sách phát'}** (${res.tracks.length} bài)!`);
-} else {
-  await player.queue.add(res.tracks[0]);
-  if (!player.playing && !player.paused) await player.play();
-  return interaction.editReply(`✅ Đã thêm: **${res.tracks[0].info.title}**`);
-}
-} catch (e) {
-return interaction.editReply('❌ Lỗi kết nối Lavalink, kiểm tra cấu hình trong .env.');
-}
-}
+      } catch (err) {
+        return interaction.editReply('❌ Lỗi kết nối Lavalink, hãy kiểm tra lại cấu hình.');
+      }
+    }
 if (!channel || !db.activeRooms[channel.id] || !isRoomManager(channel.id, interaction.user.id)) return;
 const room = db.activeRooms[channel.id];
 if (interaction.customId === 'modal_rename') {
