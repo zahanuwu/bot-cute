@@ -450,6 +450,47 @@ return member.voice.disconnect().catch(() => {});
 try {
 const parentCategory = newState.channel.parent;
 const pref = db.userRoomPrefs[member.id] || {};
+    // Kiểm tra nếu chủ phòng đã có phòng cũ đang ẩn -> Hiện lại phòng cũ thay vì tạo mới
+    if (pref.lastRoomId) {
+      const existingRoom = guild.channels.cache.get(pref.lastRoomId);
+      if (existingRoom && db.activeRooms[existingRoom.id]?.isHiddenSleeping) {
+        const roomData = db.activeRooms[existingRoom.id];
+        roomData.isHiddenSleeping = false;
+        roomData.ownerId = member.id;
+
+        // Khôi phục quyền hiển thị cho phòng cũ
+        await existingRoom.permissionOverwrites.set(
+          roomData.savedOverwrites || [
+            {
+              id: guild.id,
+              allow: pref.hidden ? [] : [PermissionsBitField.Flags.ViewChannel],
+              deny: [
+                ...(pref.hidden ? [PermissionsBitField.Flags.ViewChannel] : []),
+                ...(pref.locked ? [PermissionsBitField.Flags.Connect] : [])
+              ]
+            },
+            {
+              id: member.id,
+              allow: [
+                PermissionsBitField.Flags.ViewChannel,
+                PermissionsBitField.Flags.Connect,
+                PermissionsBitField.Flags.Speak,
+                PermissionsBitField.Flags.ManageChannels,
+                PermissionsBitField.Flags.MoveMembers
+              ]
+            }
+          ]
+        );
+
+        saveDB();
+        await member.voice.setChannel(existingRoom);
+        await existingRoom.send({
+          content: `✨ Chào mừng <@${member.id}> quay lại! Phòng cũ của bạn đã được mở lại nguyên vẹn.`,
+          ...buildRoomControlPanel(existingRoom.id)
+        });
+        return;
+      }
+    }
 const roomIndex = Object.keys(db.activeRooms).length + 1;
 const defaultName = pref.name || `🍵・Phòng #${roomIndex} | ${member.displayName}`;
 const overwrites = [
