@@ -1009,7 +1009,7 @@ return interaction.reply({ content: `🔞 Đã **${channel.nsfw ? 'BẬT' : 'T�
 }
 if (choice === 'textchat') {
 if (room.textChannelId && interaction.guild.channels.cache.has(room.textChannelId)) {
-return interaction.reply({ content: 📝 Phòng đã có kênh chat riêng: `<#${room.textChannelId}>`, ephemeral: true });
+return interaction.reply({ content: `📝 Phòng đã có kênh chat riêng: <#${room.textChannelId}>`, ephemeral: true });
 }
 const overwrites = [{ id: interaction.guild.id, deny: [PermissionsBitField.Flags.ViewChannel] }];
 for (const m of channel.members.filter((x) => !x.user.bot).values()) {
