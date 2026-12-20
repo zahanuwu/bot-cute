@@ -997,180 +997,191 @@ m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setC
 return interaction.showModal(m);
 }
 if (choice === 'prefix') {
-const row = new ActionRowBuilder().addComponents(
-new StringSelectMenuBuilder()
-.setCustomId('sub_prefix')
-.setPlaceholder('Chọn icon đầu tên phòng')
-.addOptions([
-{ label: '🍵・Trà chiều', value: '🍵・' },
-{ label: '🎮・Gaming', value: '🎮・' },
-{ label: '🎵・Nghe nhạc', value: '🎵・' },
-{ label: '💤・Treo máy / Ngủ', value: '💤・' },
-{ label: '📚・Học bài', value: '📚・' }
-])
-);
-return interaction.reply({ content: '✨ Chọn icon tiền tố:', components: [row], ephemeral: true });
-}
-if (choice === 'limit') {
-const m = new ModalBuilder().setCustomId('modal_limit').setTitle('Đổi giới hạn người');
-m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('input_limit').setLabel('Số người (0-99)').setStyle(TextInputStyle.Short).setRequired(true)));
-return interaction.showModal(m);
-}
-if (choice === 'preset') {
-const row = new ActionRowBuilder().addComponents(
-new StringSelectMenuBuilder()
-.setCustomId('sub_preset')
-.setPlaceholder('Chọn mẫu phòng tạo sẵn')
-.addOptions([
-{ label: '🎮 Phòng Gaming (5 người, khóa, 96kbps)', value: 'gaming' },
-{ label: '🎧 Phòng Chill / Nhạc (Không giới hạn, mở)', value: 'chill' },
-{ label: '🤫 Phòng Tâm sự 1-1 (2 người, ẩn phòng)', value: 'duo' },
-{ label: '📚 Phòng Học bài / Tập trung', value: 'study' }
-])
-);
-return interaction.reply({ content: '🎨 Chọn mẫu phòng:', components: [row], ephemeral: true });
-}
-if (choice === 'status') {
-const m = new ModalBuilder().setCustomId('modal_status').setTitle('Đổi trạng thái kênh');
-m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('input_status').setLabel('Trạng thái').setStyle(TextInputStyle.Short).setRequired(false)));
-return interaction.showModal(m);
-}
-if (choice === 'game') {
-const act = interaction.member.presence?.activities?.find((a) => a.type === 0);
-if (!act) return interaction.reply({ content: '❌ Không phát hiện game bạn đang chơi.', ephemeral: true });
-await channel.setName(`🎮・${act.name}`);
-return interaction.reply({ content: `✅ Đã đổi tên phòng thành **🎮・${act.name}**`, ephemeral: true });
-}
-if (choice === 'bitrate') {
-const row = new ActionRowBuilder().addComponents(
-new StringSelectMenuBuilder().setCustomId('sub_bitrate').setPlaceholder('Chọn Bitrate').addOptions([
-{ label: '64 kbps', value: '64000' },
-{ label: '80 kbps', value: '80000' },
-{ label: '96 kbps', value: '96000' }
-])
-);
-return interaction.reply({ content: '🔊 Chọn tốc độ bit:', components: [row], ephemeral: true });
-}
-if (choice === 'region') {
-const row = new ActionRowBuilder().addComponents(
-new StringSelectMenuBuilder().setCustomId('sub_region').setPlaceholder('Chọn vùng').addOptions([
-{ label: 'Tự động', value: 'auto' },
-{ label: 'Singapore', value: 'singapore' },
-{ label: 'Hong Kong', value: 'hongkong' },
-{ label: 'Japan', value: 'japan' }
-])
-);
-return interaction.reply({ content: '📍 Chọn vùng thoại:', components: [row], ephemeral: true });
-}
-if (choice === 'nsfw') {
-await channel.setNSFW(!channel.nsfw);
-return interaction.reply({ content: `🔞 Đã **${channel.nsfw ? 'BẬT' : 'TẮT'}** NSFW.`, ephemeral: true });
-}
-if (choice === 'textchat') {
-if (room.textChannelId && interaction.guild.channels.cache.has(room.textChannelId)) {
-return interaction.reply({ content: `📝 Phòng đã có kênh chat riêng: <#${room.textChannelId}>`, ephemeral: true });
-}
-const overwrites = [{ id: interaction.guild.id, deny: [PermissionsBitField.Flags.ViewChannel] }];
-for (const m of channel.members.filter((x) => !x.user.bot).values()) {
-overwrites.push({ id: m.id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages] });
-}
-const txtCh = await interaction.guild.channels.create({
-name: `💬・chat-${interaction.user.username}`,
-type: ChannelType.GuildText,
-parent: channel.parentId,
-permissionOverwrites: overwrites
-});
-room.textChannelId = txtCh.id;
-saveDB();
-return interaction.reply({ content: `📝 Đã tạo kênh chat riêng <#${txtCh.id}> (tự xóa khi phòng giải tán)!`, ephemeral: true });
-}
-if (choice === 'lfm') {
-const m = new ModalBuilder().setCustomId('modal_lfm').setTitle('Tìm đồng đội (LFM)');
-m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('lfm_note').setLabel('Nội dung rủ rê (VD: Thiếu 2 slot LQ)').setStyle(TextInputStyle.Short).setRequired(true)));
-return interaction.showModal(m);
-}
-if (choice === 'bio') {
-const m = new ModalBuilder().setCustomId('modal_bio').setTitle('Ghim ghi chú / Nội quy phòng');
-m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('input_bio').setLabel('Nội dung ghi chú').setStyle(TextInputStyle.Paragraph).setRequired(true)));
-return interaction.showModal(m);
-}
-if (choice === 'poll') {
-const m = new ModalBuilder().setCustomId('modal_poll').setTitle('Tạo bình chọn nhanh');
-m.addComponents(
-new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('poll_q').setLabel('Câu hỏi bình chọn').setStyle(TextInputStyle.Short).setRequired(true)),
-new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('poll_opts').setLabel('Các lựa chọn (cách nhau bằng dấu | )').setPlaceholder('VD: Chơi Liên Quân | Chơi Valorant | Nghe nhạc').setStyle(TextInputStyle.Short).setRequired(true))
-);
-return interaction.showModal(m);
-}
-if (choice === 'save_pref') {
-const everyonePerms = channel.permissionOverwrites.cache.get(interaction.guild.id);
-db.userRoomPrefs[room.ownerId] = {
-...(db.userRoomPrefs[room.ownerId] || {}),
-name: channel.name,
-limit: channel.userLimit,
-bitrate: channel.bitrate,
-region: channel.rtcRegion,
-locked: everyonePerms?.deny.has(PermissionsBitField.Flags.Connect) || false,
-hidden: everyonePerms?.deny.has(PermissionsBitField.Flags.ViewChannel) || false
-};
-saveDB();
-return interaction.reply({ content: '💾 Đã lưu cấu hình phòng này làm mặc định cho các lần tạo sau của bạn!', ephemeral: true });
-}
-if (choice === 'load_pref') {
-const pref = db.userRoomPrefs[room.ownerId];
-if (!pref) return interaction.reply({ content: '❌ Bạn chưa lưu cấu hình cá nhân nào.', ephemeral: true });
-if (pref.name) await channel.setName(pref.name).catch(() => {});
-if (typeof pref.limit === 'number') await channel.setUserLimit(pref.limit).catch(() => {});
-if (pref.bitrate) await channel.setBitrate(pref.bitrate).catch(() => {});
-return interaction.reply({ content: '📂 Đã tải và áp dụng lại cài đặt cá nhân của bạn!', ephemeral: true });
-}
+    const row = new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId('sub_prefix')
+        .setPlaceholder('Chọn icon đầu tên phòng')
+        .addOptions([
+          { label: '🍵・Trà chiều', value: '🍵・' },
+          { label: '🎮・Gaming', value: '🎮・' },
+          { label: '🎵・Nghe nhạc', value: '🎵・' },
+          { label: '💤・Treo máy / Ngủ', value: '💤・' },
+          { label: '📚・Học bài', value: '📚・' }
+        ])
+    );
+    return interaction.reply({ content: '✨ Chọn icon tiền tố:', components: [row], ephemeral: true });
+  }
+  if (choice === 'limit') {
+    const m = new ModalBuilder().setCustomId('modal_limit').setTitle('Đổi giới hạn người');
+    m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('input_limit').setLabel('Số người (0-99)').setStyle(TextInputStyle.Short).setRequired(true)));
+    return interaction.showModal(m);
+  }
+  if (choice === 'preset') {
+    const row = new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId('sub_preset')
+        .setPlaceholder('Chọn mẫu phòng tạo sẵn')
+        .addOptions([
+          { label: '🎮 Phòng Gaming (5 người, khóa, 96kbps)', value: 'gaming' },
+          { label: '🎧 Phòng Chill / Nhạc (Không giới hạn, mở)', value: 'chill' },
+          { label: '🤫 Phòng Tâm sự 1-1 (2 người, ẩn phòng)', value: 'duo' },
+          { label: '📚 Phòng Học bài / Tập trung', value: 'study' }
+        ])
+    );
+    return interaction.reply({ content: '🎨 Chọn mẫu phòng:', components: [row], ephemeral: true });
+  }
+  if (choice === 'status') {
+    const m = new ModalBuilder().setCustomId('modal_status').setTitle('Đổi trạng thái kênh');
+    m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('input_status').setLabel('Trạng thái').setStyle(TextInputStyle.Short).setRequired(false)));
+    return interaction.showModal(m);
+  }
+  if (choice === 'game') {
+    const act = interaction.member.presence?.activities?.find((a) => a.type === 0);
+    if (!act) return interaction.reply({ content: '❌ Không phát hiện game bạn đang chơi.', ephemeral: true });
+    const gameName = `🎮・${act.name}`;
+    await channel.setName(gameName);
+    db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), name: gameName };
+    saveDB();
+    return interaction.reply({ content: `✅ Đã đổi tên phòng thành **${gameName}**`, ephemeral: true });
+  }
+  if (choice === 'bitrate') {
+    const row = new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder().setCustomId('sub_bitrate').setPlaceholder('Chọn Bitrate').addOptions([
+        { label: '64 kbps', value: '64000' },
+        { label: '80 kbps', value: '80000' },
+        { label: '96 kbps', value: '96000' }
+      ])
+    );
+    return interaction.reply({ content: '🔊 Chọn tốc độ bit:', components: [row], ephemeral: true });
+  }
+  if (choice === 'region') {
+    const row = new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder().setCustomId('sub_region').setPlaceholder('Chọn vùng').addOptions([
+        { label: 'Tự động', value: 'auto' },
+        { label: 'Singapore', value: 'singapore' },
+        { label: 'Hong Kong', value: 'hongkong' },
+        { label: 'Japan', value: 'japan' }
+      ])
+    );
+    return interaction.reply({ content: '📍 Chọn vùng thoại:', components: [row], ephemeral: true });
+  }
+  if (choice === 'nsfw') {
+    await channel.setNSFW(!channel.nsfw);
+    return interaction.reply({ content: `🔞 Đã **${channel.nsfw ? 'BẬT' : 'TẮT'}** NSFW.`, ephemeral: true });
+  }
+  if (choice === 'textchat') {
+    if (room.textChannelId && interaction.guild.channels.cache.has(room.textChannelId)) {
+      return interaction.reply({ content: `📝 Phòng đã có kênh chat riêng: <#${room.textChannelId}>`, ephemeral: true });
+    }
+    const overwrites = [{ id: interaction.guild.id, deny: [PermissionsBitField.Flags.ViewChannel] }];
+    for (const m of channel.members.filter((x) => !x.user.bot).values()) {
+      overwrites.push({ id: m.id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages] });
+    }
+    const txtCh = await interaction.guild.channels.create({
+      name: `💬・chat-${interaction.user.username}`,
+      type: ChannelType.GuildText,
+      parent: channel.parentId,
+      permissionOverwrites: overwrites
+    });
+    room.textChannelId = txtCh.id;
+    saveDB();
+    return interaction.reply({ content: `📝 Đã tạo kênh chat riêng <#${txtCh.id}> (tự xóa khi phòng giải tán)!`, ephemeral: true });
+  }
+  if (choice === 'lfm') {
+    const m = new ModalBuilder().setCustomId('modal_lfm').setTitle('Tìm đồng đội (LFM)');
+    m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('lfm_note').setLabel('Nội dung rủ rê (VD: Thiếu 2 slot LQ)').setStyle(TextInputStyle.Short).setRequired(true)));
+    return interaction.showModal(m);
+  }
+  if (choice === 'bio') {
+    const m = new ModalBuilder().setCustomId('modal_bio').setTitle('Ghim ghi chú / Nội quy phòng');
+    m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('input_bio').setLabel('Nội dung ghi chú').setStyle(TextInputStyle.Paragraph).setRequired(true)));
+    return interaction.showModal(m);
+  }
+  if (choice === 'poll') {
+    const m = new ModalBuilder().setCustomId('modal_poll').setTitle('Tạo bình chọn nhanh');
+    m.addComponents(
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('poll_q').setLabel('Câu hỏi bình chọn').setStyle(TextInputStyle.Short).setRequired(true)),
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('poll_opts').setLabel('Các lựa chọn (cách nhau bằng dấu | )').setPlaceholder('VD: Chơi Liên Quân | Chơi Valorant | Nghe nhạc').setStyle(TextInputStyle.Short).setRequired(true))
+    );
+    return interaction.showModal(m);
+  }
+  if (choice === 'save_pref') {
+    const everyonePerms = channel.permissionOverwrites.cache.get(interaction.guild.id);
+    db.userRoomPrefs[room.ownerId] = {
+      ...(db.userRoomPrefs[room.ownerId] || {}),
+      name: channel.name,
+      limit: channel.userLimit,
+      bitrate: channel.bitrate,
+      region: channel.rtcRegion,
+      locked: everyonePerms?.deny.has(PermissionsBitField.Flags.Connect) || false,
+      hidden: everyonePerms?.deny.has(PermissionsBitField.Flags.ViewChannel) || false
+    };
+    saveDB();
+    return interaction.reply({ content: '💾 Đã lưu cấu hình phòng này làm mặc định cho các lần tạo sau của bạn!', ephemeral: true });
+  }
+  if (choice === 'load_pref') {
+    const pref = db.userRoomPrefs[room.ownerId];
+    if (!pref) return interaction.reply({ content: '❌ Bạn chưa lưu cấu hình cá nhân nào.', ephemeral: true });
+    if (pref.name) await channel.setName(pref.name).catch(() => {});
+    if (typeof pref.limit === 'number') await channel.setUserLimit(pref.limit).catch(() => {});
+    if (pref.bitrate) await channel.setBitrate(pref.bitrate).catch(() => {});
+    return interaction.reply({ content: '📂 Đã tải và áp dụng lại cài đặt cá nhân của bạn!', ephemeral: true });
+  }
 }
 // Menu Quyền kênh
 if (interaction.customId === 'vm_permissions') {
-if (choice === 'lock') {
-await channel.permissionOverwrites.edit(interaction.guild.id, { Connect: false });
-return interaction.reply({ content: '🔒 Đã khóa phòng.', ephemeral: true });
-}
-if (choice === 'unlock') {
-await channel.permissionOverwrites.edit(interaction.guild.id, { Connect: true });
-return interaction.reply({ content: '🔓 Đã mở khóa phòng.', ephemeral: true });
-}
-if (choice === 'hide') {
-await channel.permissionOverwrites.edit(interaction.guild.id, { ViewChannel: false });
-return interaction.reply({ content: '👻 Đã ẩn phòng.', ephemeral: true });
-}
-if (choice === 'unhide') {
-await channel.permissionOverwrites.edit(interaction.guild.id, { ViewChannel: true });
-return interaction.reply({ content: '👁️ Đã hiện phòng.', ephemeral: true });
-}
-if (choice === 'set_pin') {
-const m = new ModalBuilder().setCustomId('modal_pin').setTitle('Đặt mã PIN 4 số');
-m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('input_pin').setLabel('Nhập 4 chữ số (để trống để xóa PIN)').setStyle(TextInputStyle.Short).setRequired(false)));
-return interaction.showModal(m);
-}
-if (['permit_user', 'reject_user', 'invite_user', 'mute_member', 'co_owner', 'trust_ban', 'transfer'].includes(choice)) {
-return interaction.reply({
-content: '👤 Chọn thành viên để áp dụng:',
-components: [new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId(`act_${choice}`).setPlaceholder('Chọn thành viên'))],
-ephemeral: true
-});
-}
-if (choice === 'role_perm') {
-return interaction.reply({
-content: '🎭 Chọn Role để bật/tắt quyền vào phòng:',
-components: [new ActionRowBuilder().addComponents(new RoleSelectMenuBuilder().setCustomId('act_role_perm').setPlaceholder('Chọn Role'))],
-ephemeral: true
-});
-}
-if (choice === 'merge_room') {
-const otherRooms = Object.entries(db.activeRooms)
-.filter(([id]) => id !== channel.id && interaction.guild.channels.cache.has(id))
-.map(([id]) => {
-const ch = interaction.guild.channels.cache.get(id);
-return { label: ch.name, value: id };
-});
-if (!otherRooms.length) return interaction.reply({ content: '❌ Hiện không có phòng tạm thời nào khác để gộp.', ephemeral: true });
-return interaction.reply({
+  if (choice === 'lock') {
+    await channel.permissionOverwrites.edit(interaction.guild.id, { Connect: false });
+    db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), locked: true };
+    saveDB();
+    return interaction.reply({ content: '🔒 Đã khóa phòng.', ephemeral: true });
+  }
+  if (choice === 'unlock') {
+    await channel.permissionOverwrites.edit(interaction.guild.id, { Connect: true });
+    db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), locked: false };
+    saveDB();
+    return interaction.reply({ content: '🔓 Đã mở khóa phòng.', ephemeral: true });
+  }
+  if (choice === 'hide') {
+    await channel.permissionOverwrites.edit(interaction.guild.id, { ViewChannel: false });
+    db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), hidden: true };
+    saveDB();
+    return interaction.reply({ content: '👻 Đã ẩn phòng.', ephemeral: true });
+  }
+  if (choice === 'unhide') {
+    await channel.permissionOverwrites.edit(interaction.guild.id, { ViewChannel: true });
+    db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), hidden: false };
+    saveDB();
+    return interaction.reply({ content: '👁️ Đã hiện phòng.', ephemeral: true });
+  }
+  if (choice === 'set_pin') {
+    const m = new ModalBuilder().setCustomId('modal_pin').setTitle('Đặt mã PIN 4 số');
+    m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('input_pin').setLabel('Nhập 4 chữ số (để trống để xóa PIN)').setStyle(TextInputStyle.Short).setRequired(false)));
+    return interaction.showModal(m);
+  }
+  if (['permit_user', 'reject_user', 'invite_user', 'mute_member', 'co_owner', 'trust_ban', 'transfer'].includes(choice)) {
+    return interaction.reply({
+      content: '👤 Chọn thành viên để áp dụng:',
+      components: [new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId(`act_${choice}`).setPlaceholder('Chọn thành viên'))],
+      ephemeral: true
+    });
+  }
+  if (choice === 'role_perm') {
+    return interaction.reply({
+      content: '🎭 Chọn Role để bật/tắt quyền vào phòng:',
+      components: [new ActionRowBuilder().addComponents(new RoleSelectMenuBuilder().setCustomId('act_role_perm').setPlaceholder('Chọn Role'))],
+      ephemeral: true
+    });
+  }
+  if (choice === 'merge_room') {
+    const otherRooms = Object.entries(db.activeRooms)
+      .filter(([id]) => id !== channel.id && interaction.guild.channels.cache.has(id))
+      .map(([id]) => {
+        const ch = interaction.guild.channels.cache.get(id);
+        return { label: ch.name, value: id };
+      });
+    if (!otherRooms.length) return interaction.reply({ content: '❌ Hiện không có phòng tạm thời nào khác để gộp.', ephemeral: true });
+    return interaction.reply({
 content: '🔗 Chọn phòng bạn muốn mời gộp chung:',
 components: [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('sub_merge').setPlaceholder('Chọn phòng').addOptions(otherRooms))],
 ephemeral: true
@@ -1180,123 +1191,145 @@ ephemeral: true
 // Các Sub-menu
 if (interaction.customId === 'sub_prefix') {
 const cleanName = channel.name.replace(/^[^a-zA-Z0-9À-ỹ]+/, '').trim();
-await channel.setName(`${choice}${cleanName}`);
-    return interaction.update({ content: `✅ Đã đổi tên thành **${choice}${cleanName}**`, components: [] });
-  }
-  if (interaction.customId === 'sub_preset') {
-    if (choice === 'gaming') {
-      await channel.setName(`🎮・Gaming | ${interaction.user.displayName}`);
-      await channel.setUserLimit(5);
-      await channel.setBitrate(96000);
-      await channel.permissionOverwrites.edit(interaction.guild.id, { Connect: false });
-    } else if (choice === 'chill') {
-      await channel.setName(`🎧・Chill & Nhạc | ${interaction.user.displayName}`);
-      await channel.setUserLimit(0);
-      await channel.permissionOverwrites.edit(interaction.guild.id, { Connect: true });
-    } else if (choice === 'duo') {
-      await channel.setName('🤫・Tâm sự 1-1');
-      await channel.setUserLimit(2);
-      await channel.permissionOverwrites.edit(interaction.guild.id, { ViewChannel: false });
-    } else if (choice === 'study') {
-      await channel.setName('📚・Học bài tập trung');
-      await channel.setUserLimit(10);
-    }
-    return interaction.update({ content: '🎨 Đã áp dụng mẫu phòng thành công!', components: [] });
-  }
-  if (interaction.customId === 'sub_bitrate') {
-    await channel.setBitrate(Number(choice));
-    return interaction.update({ content: `✅ Đã chỉnh Bitrate thành **${Number(choice) / 1000} kbps**.`, components: [] });
-  }
-  if (interaction.customId === 'sub_region') {
-    await channel.setRTCRegion(choice === 'auto' ? null : choice);
-    return interaction.update({ content: `✅ Đã đổi vùng thoại thành **${choice.toUpperCase()}**.`, components: [] });
-  }
-  if (interaction.customId === 'sub_merge') {
-    const targetCh = interaction.guild.channels.cache.get(choice);
-    const targetRoom = db.activeRooms[choice];
-    if (!targetCh || !targetRoom) return interaction.update({ content: '❌ Phòng này không còn tồn tại.', components: [] });
-    const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(`merge_accept_${channel.id}`).setLabel('Đồng ý gộp phòng').setStyle(ButtonStyle.Success)
-    );
-    await targetCh.send({
-      content: `🔗 <@${targetRoom.ownerId}> ơi, chủ phòng **${channel.name}** muốn gộp tất cả thành viên sang phòng của bạn!`,
-      components: [row]
-    });
-    return interaction.update({ content: `🔗 Đã gửi lời mời gộp phòng tới **${targetCh.name}**!`, components: [] });
-  }
+const newName = ${choice}${cleanName};
+await channel.setName(newName);
+db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), name: newName };
+saveDB();
+return interaction.update({ content: ✅ Đã đổi tên thành **${newName}**, components: [] });
+}
+if (interaction.customId === 'sub_preset') {
+const updatedPref = { ...(db.userRoomPrefs[room.ownerId] || {}) };
+if (choice === 'gaming') {
+const n = 🎮・Gaming | ${interaction.user.displayName};
+await channel.setName(n);
+await channel.setUserLimit(5);
+await channel.setBitrate(96000);
+await channel.permissionOverwrites.edit(interaction.guild.id, { Connect: false });
+Object.assign(updatedPref, { name: n, limit: 5, bitrate: 96000, locked: true });
+} else if (choice === 'chill') {
+const n = 🎧・Chill & Nhạc | ${interaction.user.displayName};
+await channel.setName(n);
+await channel.setUserLimit(0);
+await channel.permissionOverwrites.edit(interaction.guild.id, { Connect: true });
+Object.assign(updatedPref, { name: n, limit: 0, locked: false });
+} else if (choice === 'duo') {
+const n = '🤫・Tâm sự 1-1';
+await channel.setName(n);
+await channel.setUserLimit(2);
+await channel.permissionOverwrites.edit(interaction.guild.id, { ViewChannel: false });
+Object.assign(updatedPref, { name: n, limit: 2, hidden: true });
+} else if (choice === 'study') {
+const n = '📚・Học bài tập trung';
+await channel.setName(n);
+await channel.setUserLimit(10);
+Object.assign(updatedPref, { name: n, limit: 10 });
+}
+db.userRoomPrefs[room.ownerId] = updatedPref;
+saveDB();
+return interaction.update({ content: '🎨 Đã áp dụng mẫu phòng thành công!', components: [] });
+}
+if (interaction.customId === 'sub_bitrate') {
+const br = Number(choice);
+await channel.setBitrate(br);
+db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), bitrate: br };
+saveDB();
+return interaction.update({ content: ✅ Đã chỉnh Bitrate thành **${br / 1000} kbps**., components: [] });
+}
+if (interaction.customId === 'sub_region') {
+const reg = choice === 'auto' ? null : choice;
+await channel.setRTCRegion(reg);
+db.userRoomPrefs[room.ownerId] = { ...(db.userRoomPrefs[room.ownerId] || {}), region: reg };
+saveDB();
+return interaction.update({ content: ✅ Đã đổi vùng thoại thành **${choice.toUpperCase()}**., components: [] });
+}
+if (interaction.customId === 'sub_merge') {
+const targetCh = interaction.guild.channels.cache.get(choice);
+const targetRoom = db.activeRooms[choice];
+if (!targetCh || !targetRoom) return interaction.update({ content: '❌ Phòng này không còn tồn tại.', components: [] });
+const row = new ActionRowBuilder().addComponents(
+new ButtonBuilder().setCustomId(merge_accept_${channel.id}).setLabel('Đồng ý gộp phòng').setStyle(ButtonStyle.Success)
+);
+await targetCh.send({
+content: 🔗 <@${targetRoom.ownerId}> ơi, chủ phòng **${channel.name}** muốn gộp tất cả thành viên sang phòng của bạn!,
+components: [row]
+});
+return interaction.update({ content: 🔗 Đã gửi lời mời gộp phòng tới **${targetCh.name}**!, components: [] });
+}
 }
 // --- 5. XỬ LÝ CHỌN USER & ROLE ---
 if (interaction.isUserSelectMenu()) {
-  if (!channel || !db.activeRooms[channel.id] || !isRoomManager(channel.id, interaction.user.id)) return;
-  const room = db.activeRooms[channel.id];
-  const target = interaction.members.first();
-  if (!target) return;
-  if (interaction.customId === 'act_permit_user') {
-    await channel.permissionOverwrites.edit(target.id, { ViewChannel: true, Connect: true });
-    return interaction.update({ content: `✅ Đã cho phép <@${target.id}> vào phòng!`, components: [] });
-  }
-  if (interaction.customId === 'act_reject_user') {
-    if (target.id === room.ownerId) return interaction.update({ content: '❌ Không thể đá chủ phòng chính!', components: [] });
-    await channel.permissionOverwrites.edit(target.id, { Connect: false });
-    if (target.voice?.channelId === channel.id) await target.voice.disconnect().catch(() => {});
-    room.rejectCounts[target.id] = (room.rejectCounts[target.id] || 0) + 1;
-    if (room.rejectCounts[target.id] >= 2) {
-      room.tempBlockedUntil[target.id] = Date.now() + 60 * 60 * 1000;
-    }
-    saveDB();
-    return interaction.update({ content: `❌ Đã cấm và đá <@${target.id}> khỏi phòng!`, components: [] });
-  }
-  if (interaction.customId === 'act_invite_user') {
-    await channel.permissionOverwrites.edit(target.id, { ViewChannel: true, Connect: true });
-    const invite = await channel.createInvite({ maxAge: 3600, maxUses: 1 });
-    await target.send(`💌 <@${interaction.user.id}> mời bạn vào phòng thoại **${channel.name}**: ${invite.url}`).catch(() => {});
-    return interaction.update({ content: `💌 Đã mở quyền và gửi link mời qua DM cho <@${target.id}>!`, components: [] });
-  }
-  if (interaction.customId === 'act_mute_member') {
-    if (target.voice?.channelId !== channel.id) {
-      return interaction.update({ content: '❌ Thành viên này không ở trong phòng thoại.', components: [] });
-    }
-    const nextMute = !target.voice.serverMute;
-    await target.voice.setMute(nextMute).catch(() => {});
-    return interaction.update({ content: `🔇 Đã **${nextMute ? 'TẮT MIC' : 'MỞ MIC'}** cục bộ cho <@${target.id}>!`, components: [] });
-  }
-  if (interaction.customId === 'act_co_owner') {
-    if (interaction.user.id !== room.ownerId) {
-      return interaction.update({ content: '❌ Chỉ chủ phòng chính mới được thêm/xóa phó phòng!', components: [] });
-    }
-    const idx = room.coOwners.indexOf(target.id);
-    if (idx >= 0) {
-      room.coOwners.splice(idx, 1);
-      saveDB();
-      return interaction.update({ content: `🛡️ Đã gỡ quyền Đồng chủ phòng của <@${target.id}>.`, components: [] });
-    } else {
-      if (room.coOwners.length >= 2) return interaction.update({ content: '❌ Tối đa 2 Đồng chủ phòng.', components: [] });
-      room.coOwners.push(target.id);
-      saveDB();
-      return interaction.update({ content: `🛡️ Đã thêm <@${target.id}> làm Đồng chủ phòng!`, components: [] });
-    }
-  }
-  if (interaction.customId === 'act_trust_ban') {
-    if (!db.userRoomPrefs[room.ownerId]) db.userRoomPrefs[room.ownerId] = { trustList: [], banList: [] };
-    const pref = db.userRoomPrefs[room.ownerId];
-    if (!pref.trustList.includes(target.id)) {
-      pref.trustList.push(target.id);
-      await channel.permissionOverwrites.edit(target.id, { ViewChannel: true, Connect: true });
-      saveDB();
-      return interaction.update({ content: `📋 Đã thêm <@${target.id}> vào **Danh sách Tin cậy vĩnh viễn**!`, components: [] });
-    } else {
-      pref.trustList = pref.trustList.filter((id) => id !== target.id);
-      saveDB();
-      return interaction.update({ content: `📋 Đã xóa <@${target.id}> khỏi Danh sách Tin cậy.`, components: [] });
-    }
-  }
-  if (interaction.customId === 'act_transfer') {
-    if (interaction.user.id !== room.ownerId) {
-      return interaction.update({ content: '❌ Chỉ chủ phòng chính mới được chuyển quyền sở hữu!', components: [] });
-    }
-    if (!channel.members.has(target.id)) {
-      return interaction.update({ content: '❌ Người được chọn phải đang ở trong phòng!', components: [] });
-    }
+if (!channel || !db.activeRooms[channel.id] || !isRoomManager(channel.id, interaction.user.id)) return;
+const room = db.activeRooms[channel.id];
+const target = interaction.members.first();
+if (!target) return;
+if (interaction.customId === 'act_permit_user') {
+await channel.permissionOverwrites.edit(target.id, { ViewChannel: true, Connect: true });
+return interaction.update({ content: ✅ Đã cho phép <@${target.id}> vào phòng!, components: [] });
+}
+if (interaction.customId === 'act_reject_user') {
+if (target.id === room.ownerId) return interaction.update({ content: '❌ Không thể đá chủ phòng chính!', components: [] });
+await channel.permissionOverwrites.edit(target.id, { Connect: false });
+if (target.voice?.channelId === channel.id) await target.voice.disconnect().catch(() => {});
+room.rejectCounts[target.id] = (room.rejectCounts[target.id] || 0) + 1;
+if (room.rejectCounts[target.id] >= 2) {
+room.tempBlockedUntil[target.id] = Date.now() + 60 * 60 * 1000;
+}
+saveDB();
+return interaction.update({ content: ❌ Đã cấm và đá <@${target.id}> khỏi phòng!, components: [] });
+}
+if (interaction.customId === 'act_invite_user') {
+await channel.permissionOverwrites.edit(target.id, { ViewChannel: true, Connect: true });
+const invite = await channel.createInvite({ maxAge: 3600, maxUses: 1 });
+await target.send(💌 <@${interaction.user.id}> mời bạn vào phòng thoại **${channel.name}**: ${invite.url}).catch(() => {});
+return interaction.update({ content: 💌 Đã mở quyền và gửi link mời qua DM cho <@${target.id}>!, components: [] });
+}
+if (interaction.customId === 'act_mute_member') {
+if (target.voice?.channelId !== channel.id) {
+return interaction.update({ content: '❌ Thành viên này không ở trong phòng thoại.', components: [] });
+}
+const nextMute = !target.voice.serverMute;
+await target.voice.setMute(nextMute).catch(() => {});
+return interaction.update({ content: 🔇 Đã **${nextMute ? 'TẮT MIC' : 'MỞ MIC'}** cục bộ cho <@${target.id}>!, components: [] });
+}
+if (interaction.customId === 'act_co_owner') {
+if (interaction.user.id !== room.ownerId) {
+return interaction.update({ content: '❌ Chỉ chủ phòng chính mới được thêm/xóa phó phòng!', components: [] });
+}
+const idx = room.coOwners.indexOf(target.id);
+if (idx >= 0) {
+room.coOwners.splice(idx, 1);
+saveDB();
+return interaction.update({ content: 🛡️ Đã gỡ quyền Đồng chủ phòng của <@${target.id}>., components: [] });
+} else {
+if (room.coOwners.length >= 2) return interaction.update({ content: '❌ Tối đa 2 Đồng chủ phòng.', components: [] });
+room.coOwners.push(target.id);
+saveDB();
+return interaction.update({ content: 🛡️ Đã thêm <@${target.id}> làm Đồng chủ phòng!, components: [] });
+}
+}
+if (interaction.customId === 'act_trust_ban') {
+if (!db.userRoomPrefs[room.ownerId]) db.userRoomPrefs[room.ownerId] = {};
+const pref = db.userRoomPrefs[room.ownerId];
+if (!Array.isArray(pref.trustList)) pref.trustList = [];
+if (!Array.isArray(pref.banList)) pref.banList = [];
+if (!pref.trustList.includes(target.id)) {
+pref.trustList.push(target.id);
+await channel.permissionOverwrites.edit(target.id, { ViewChannel: true, Connect: true });
+saveDB();
+return interaction.update({ content: 📋 Đã thêm <@${target.id}> vào **Danh sách Tin cậy vĩnh viễn**!, components: [] });
+} else {
+pref.trustList = pref.trustList.filter((id) => id !== target.id);
+saveDB();
+return interaction.update({ content: 📋 Đã xóa <@${target.id}> khỏi Danh sách Tin cậy., components: [] });
+}
+}
+if (interaction.customId === 'act_transfer') {
+if (interaction.user.id !== room.ownerId) {
+return interaction.update({ content: '❌ Chỉ chủ phòng chính mới được chuyển quyền sở hữu!', components: [] });
+}
+if (!channel.members.has(target.id)) {
+return interaction.update({ content: '❌ Người được chọn phải đang ở trong phòng!', components: [] });
+}
 room.ownerId = target.id;
 saveDB();
 await channel.permissionOverwrites.edit(target.id, {
@@ -1305,7 +1338,7 @@ Connect: true,
 ManageChannels: true,
 MoveMembers: true
 });
-return interaction.update({ content: `🔄 Đã chuyển quyền chủ phòng cho <@${target.id}>!`, components: [] });
+return interaction.update({ content: 🔄 Đã chuyển quyền chủ phòng cho <@${target.id}>!, components: [] });
 }
 }
 if (interaction.isRoleSelectMenu() && interaction.customId === 'act_role_perm') {
@@ -1316,10 +1349,10 @@ const curOverwrite = channel.permissionOverwrites.cache.get(role.id);
 const isCurrentlyAllowed = curOverwrite?.allow.has(PermissionsBitField.Flags.Connect);
 if (isCurrentlyAllowed) {
 await channel.permissionOverwrites.edit(role.id, { Connect: false });
-return interaction.update({ content: `🚫 Đã **CHẶN** role **${role.name}** vào phòng!`, components: [] });
+return interaction.update({ content: 🚫 Đã **CHẶN** role **${role.name}** vào phòng!, components: [] });
 } else {
 await channel.permissionOverwrites.edit(role.id, { ViewChannel: true, Connect: true });
-return interaction.update({ content: `✅ Đã **CHO PHÉP** role **${role.name}** vào phòng!`, components: [] });
+return interaction.update({ content: ✅ Đã **CHO PHÉP** role **${role.name}** vào phòng!, components: [] });
 }
 }
 });
