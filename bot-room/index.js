@@ -893,7 +893,9 @@ flags: MessageFlags.IsComponentsV2
 if (hasHttp && (rawInput.includes('youtu.be') || rawInput.includes('youtube.com') || rawInput.includes('spotify.com'))) {
   try {
     const cleanUrl = rawInput.split('&')[0];
-    const metaResp = await fetch(`https://noembed.com{encodeURIComponent(cleanUrl)}`);
+    const metaResp = await fetch('https://noembed.com' + encodeURIComponent(cleanUrl), {
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    });
     if (metaResp.ok) {
       const info = await metaResp.json();
       if (info && info.title) {
@@ -905,7 +907,6 @@ if (hasHttp && (rawInput.includes('youtu.be') || rawInput.includes('youtube.com'
     console.error('Lỗi lấy tên từ link:', e.message);
   }
 }
-        
         for (const item of candidates) {
           try {
             const result = await audioPlayer.search({ query: item }, interaction.user);
