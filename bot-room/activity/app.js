@@ -1,3 +1,13 @@
+// Tự động nạp CSS chuẩn & sửa lỗi dấu cách HTML nếu copy trên điện thoại
+(function fixLayout() {
+  if (document.body.innerHTML.includes('< div') || document.querySelector('style')?.textContent.includes('# 141311')) {
+    document.documentElement.innerHTML = document.documentElement.innerHTML
+      .replace(/<\s+(\/?[a-zA-Z0-9-]+)/g, '<$1')
+      .replace(/#\s+([0-9a-fA-F]{3,6})/g, '#$1')
+      .replace(/(\d)\s+(px|rem|vh|vw|deg|fr|s)\b/g, '$1$2')
+      .replace(/\.\s+([a-zA-Z_-]+)/g, '.$1');
+  }
+})();
 import { DiscordSDK } from 'https://esm.sh/@discord/embedded-app-sdk@1.4.0';
 
 const socket = io();
