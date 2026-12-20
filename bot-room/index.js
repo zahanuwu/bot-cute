@@ -70,15 +70,35 @@ function getRandomLine(arr, userMention) {
 // KHỞI TẠO LAVALINK (YOUTUBE MỚI + SPOTIFY)
 // ==========================================
 client.lavalink = new LavalinkManager({
-  nodes: [
-    {
-      authorization: process.env.LAVALINK_PASSWORD || 'youshallnotpass',
-      host: process.env.LAVALINK_HOST || '127.0.0.1',
-      port: Number(process.env.LAVALINK_PORT) || 2333,
-      id: 'main-node',
-      secure: process.env.LAVALINK_SECURE === 'true'
-    }
-  ],
+  nodes: [
+    {
+      id: 'TriniumHost-Main',
+      host: 'https://triniumhost.com',
+      port: 443,
+      authorization: 'free',
+      secure: true,
+      retryAmount: 3,
+      retryDelay: 3000
+    },
+    {
+      id: 'Serenetia-ID',
+      host: 'https://serenetia.com',
+      port: 443,
+      authorization: 'BatuManaBisa',
+      secure: true,
+      retryAmount: 3,
+      retryDelay: 3000
+    },
+    {
+      id: 'TriniumHost-Backup',
+      host: 'https://triniumhost.com',
+      port: 4333,
+      authorization: 'free',
+      secure: false,
+      retryAmount: 3,
+      retryDelay: 3000
+    }
+  ],
   sendToShard: (guildId, payload) => {
     const guild = client.guilds.cache.get(guildId);
     if (guild) guild.shard.send(payload);
@@ -893,7 +913,7 @@ flags: MessageFlags.IsComponentsV2
 
         if (hasHttp && (cleanUrl.includes('youtu.be/') || cleanUrl.includes('https://youtube.com'))) {
           const idMatch = cleanUrl.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
-          if (idMatch && idMatch[1]) {
+            if (idMatch && idMatch[1]) {
             const videoId = idMatch[1];
             candidates.push('ytsearch:' + videoId, 'ytmsearch:' + videoId, 'scsearch:' + videoId);
           }
