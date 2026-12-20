@@ -210,7 +210,7 @@ function buildProgressBar(current, total, length = 14) {
   if (!total || total <= 0) return '🔴 LIVE';
   const ratio = Math.min(Math.max(current / total, 0), 1);
   const filled = Math.round(ratio * length);
-  return `${'▬'.repeat(filled)}●${'─'.repeat(Math.max(length - filled, 0))}`;
+  return `${'▬'.repeat(filled)} ● ${'─'.repeat(Math.max(length - filled, 0))}`;
 }
 
 function buildModernPlayerV2(player) {
@@ -322,12 +322,12 @@ progressIntervals.set(player.voiceChannelId, interval);
 console.error('❌ Lỗi gửi thẻ trình phát:', err);
 }
 });
-client.lavalink.on('queueEnd', async (player) => {
 client.lavalink.on('trackError', async (player, track, payload) => {
   console.error('❌ Lỗi phát audio:', payload?.exception?.message || payload);
   const vc = client.channels.cache.get(player.voiceChannelId);
   if (vc) vc.send('⚠ Không phát được luồng âm thanh bài này (' + (payload?.exception?.message || 'Nguồn bị chặn') + ').').catch(() => {});
 });
+client.lavalink.on('queueEnd', async (player) => {
 // Hỗ trợ chế độ Radio (Autoplay) từ Web Activity
 if (sharedState.radioRooms.has(player.voiceChannelId) && player.queue.previous.length > 0) {
 const lastTrack = player.queue.previous[0];
