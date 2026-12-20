@@ -1121,7 +1121,7 @@ ephemeral: true
 // Các Sub-menu
 if (interaction.customId === 'sub_prefix') {
 const cleanName = channel.name.replace(/^[^a-zA-Z0-9À-ỹ]+/, '').trim();
-await channel.setName(${choice}${cleanName});
+await channel.setName(`${choice}${cleanName}`);
 return interaction.update({ content: `✅ Đã đổi tên thành **${choice}$`{cleanName}**, components: [] });
 }
 if (interaction.customId === 'sub_preset') {
