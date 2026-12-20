@@ -306,7 +306,18 @@ clearProgressUpdater(player.voiceChannelId);
 try {
 const oldMsg = playerMessages.get(player.voiceChannelId);
 if (oldMsg) await oldMsg.delete().catch(() => {});
-const sentMsg = await voiceChannel.send(buildModernPlayerV2(player));
+let sentMsg;
+try {
+  sentMsg = await voiceChannel.send(buildModernPlayerV2(player));
+} catch (v2Err) {
+  console.error('Lỗi Components V2, chuyển sang Embed:', v2Err.message);
+  const fallbackEmbed = new EmbedBuilder()
+    .setColor('#5865F2')
+    .setTitle(track.info.title)
+    .setURL(track.info.uri)
+    .setDescription(`👤 **${track.info.author}** • ⏱ \`${formatDuration(track.info.duration)}\``);
+  sentMsg = await voiceChannel.send({ embeds: [fallbackEmbed] });
+}
 playerMessages.set(player.voiceChannelId, sentMsg);
 const interval = setInterval(async () => {
 const activePlayer = client.lavalink.getPlayer(player.guildId);
@@ -879,22 +890,21 @@ flags: MessageFlags.IsComponentsV2
           ? [rawInput]
           : ['scsearch:' + rawInput, 'ytmsearch:' + rawInput, 'ytsearch:' + rawInput];
 
-      if (hasHttp && (rawInput.includes('youtu.be') || rawInput.includes('youtube.com') || rawInput.includes('spotify.com'))) {
-        try {
-          const oembedHost = rawInput.includes('spotify.com')
-            ? 'https://spotify.com'
-            : 'https://youtube.com';
-          const metaEndpoint = `${oembedHost}/oembed?format=json&url=${encodeURIComponent(rawInput)}`;
-          const metaResp = await fetch(metaEndpoint);
-          if (metaResp.ok) {
-            const info = await metaResp.json();
-            if (info && info.title) {
-              const keyword = info.author_name ? info.title + ' ' + info.author_name : info.title;
-              candidates = ['scsearch:' + keyword, 'ytmsearch:' + keyword, 'ytsearch:' + keyword];
-            }
-          }
-        } catch (_) {}
+if (hasHttp && (rawInput.includes('youtu.be') || rawInput.includes('youtube.com') || rawInput.includes('spotify.com'))) {
+  try {
+    const cleanUrl = rawInput.split('&')[0];
+    const metaResp = await fetch(`https://noembed.com{encodeURIComponent(cleanUrl)}`);
+    if (metaResp.ok) {
+      const info = await metaResp.json();
+      if (info && info.title) {
+        const keyword = info.author_name ? `${info.title} ${info.author_name}` : info.title;
+        candidates = ['ytmsearch:' + keyword, 'ytsearch:' + keyword, 'scsearch:' + keyword];
       }
+    }
+  } catch (e) {
+    console.error('Lỗi lấy tên từ link:', e.message);
+  }
+}
         
         for (const item of candidates) {
           try {
