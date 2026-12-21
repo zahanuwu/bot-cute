@@ -147,6 +147,10 @@ function startWebServer(client) {
 
   const tiktokCache = new Map();
   async function resolveTikTok(rawUrl) {
+    try {
+      const headRes = await fetch(rawUrl, { method: 'GET', redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0' } });
+      if (headRes?.url && headRes.url.includes('/video/')) rawUrl = headRes.url.split('?')[0];
+    } catch (e) {}
     if (tiktokCache.has(rawUrl)) {
       const c = tiktokCache.get(rawUrl);
       if (Date.now() - c.ts < 1800000) return c.data;
