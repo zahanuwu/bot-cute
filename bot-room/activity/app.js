@@ -341,3 +341,27 @@ setInterval(async () => {
     authorEl.parentNode.appendChild(bar);
   }, 800);
 })();
+
+// Mở khóa phát video tự động trên iOS WebKit khi mở #fullPlayer hoặc chạm vào khung video
+(function unlockIosVideo() {
+  const kick = () => {
+    const v = document.getElementById('ttVideoPlayer');
+    if (!v || !v.src) return;
+    if (window._roomState && window._roomState.paused) return;
+    v.muted = true;
+    v.setAttribute('muted', '');
+    v.setAttribute('playsinline', '');
+    if (v.paused) {
+      if (v.readyState === 0) v.load();
+      v.play().catch(() => {});
+    }
+  };
+  document.addEventListener('pointerdown', kick, true);
+  document.addEventListener('touchend', kick, true);
+  setInterval(() => {
+    const fp = document.getElementById('fullPlayer');
+    if (fp && (fp.classList.contains('open') || fp.classList.contains('active') || getComputedStyle(fp).display !== 'none')) {
+      kick();
+    }
+  }, 800);
+})();
