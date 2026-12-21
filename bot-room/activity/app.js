@@ -349,3 +349,12 @@ setInterval(() => {
   v.playbackRate = 1.0;
   if (Math.abs(target - v.currentTime) > 1.3) v.currentTime = target;
 }, 1500);
+
+setInterval(() => {
+  const v = document.getElementById('ttVideoPlayer');
+  const pb = document.getElementById('fpPauseBtn') || document.querySelector('#homeTab button[onclick*="togglePause"]');
+  if (!v || !pb) return;
+  const isPaused = pb.textContent.includes('▶');
+  if (isPaused && !v.paused) v.pause();
+  if (!isPaused && v.paused && v.src) v.play().catch(() => {});
+}, 400);
