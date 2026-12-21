@@ -338,3 +338,14 @@ setInterval(async () => {
     if (rawBtns.slice(0, 6).every(b => b.dataset.cleanFp === '2')) clearInterval(fpTimer);
   }, 1000);
 })();
+
+setInterval(() => {
+  const v = document.getElementById('ttVideoPlayer');
+  const curEl = document.getElementById('fpCur') || document.querySelector('.time-cur');
+  if (!v || v.paused || !v.duration || !curEl) return;
+  const p = curEl.textContent.trim().split(':').map(Number);
+  if (p.length !== 2 || isNaN(p[0]) || isNaN(p[1])) return;
+  const target = ((p[0] * 60 + p[1] + 0.6) % v.duration);
+  v.playbackRate = 1.0;
+  if (Math.abs(target - v.currentTime) > 1.3) v.currentTime = target;
+}, 1500);
