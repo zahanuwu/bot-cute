@@ -14,7 +14,7 @@ function startWebServer(client) {
   const fs = require('fs');
   app.get(['/', '/index.html'], (req, res) => {
     let html = fs.readFileSync(path.join(__dirname, 'activity', 'index.html'), 'utf8');
-    html = html.replace(/<\s+/g, '<').replace(/<\/\s+/g, '</').replace(/:\s+root/g, ':root').replace(/#\s+/g, '#').replace(/\.\s+/g, '.').replace(/(\d)\s+(px|rem|vh|deg|fr)/g, '$1$2').replace(/'pause'/g, "'togglePause'").replace(/'like'/g, "'toggleLike'").replace('https://youtube.com', 'https://youtube.com');
+    html = html.replace(/<\s+/g, '<').replace(/<\/\s+/g, '</').replace(/:\s+root/g, ':root').replace(/#\s+/g, '#').replace(/\.\s+/g, '.').replace(/(\d)\s+([a-z])/g, '$1$2').replace("('pause')", "('togglePause')").replace("('like')", "('toggleLike')").replace('https://youtube.com', 'https://youtube.com');
     res.type('html').send(html);
   });
   app.get('/app.js', (req, res) => {
