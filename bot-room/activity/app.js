@@ -133,7 +133,7 @@ setInterval(async () => {
           const auth = await window._sdk.commands.authenticate({ access_token: tok.access_token });
           const u = auth && auth.user;
           if (u && u.id) {
-            const av = u.avatar ? `https://discordapp.com{u.id}/${u.avatar}.png?size=256` : 'https://discordapp.com';
+            const av = u.avatar ? `https://https://discordapp.com{u.id}/${u.avatar}.png?size=256` : 'https://discordapp.com';
             currentUser = { id: u.id, name: u.global_name || u.username || 'Thành viên', avatar: av };
           }
         }
