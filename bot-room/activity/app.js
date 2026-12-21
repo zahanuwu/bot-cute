@@ -34,7 +34,7 @@ function updateUI(s) {
   document.getElementById('listenerBadge').textContent = `${members.length} listening`;
   document.getElementById('membersRow').innerHTML = members.map(m => `<div class="member-chip"><img src="${m.avatar || 'https://discordapp.com'}" /><span>${m.name || 'User'}</span></div>`).join('');
   const cur = s.current;
-  const cover = proxImg(cur?.artworkUrl || cur?.thumbnail);
+  const fallbackAv = s.guildIcon || `https://cdn.${"discordapp.com"}/embed/avatars/0.png`; const cover = cur ? proxImg(cur?.artworkUrl || cur?.thumbnail) : fallbackAv;
   ['heroCover', 'miniCover'].forEach(id => { const el = document.getElementById(id); if (el) el.src = cover; });
   document.getElementById('heroTitle').textContent = cur ? cur.title : 'Chưa có bài hát nào';
   document.getElementById('heroSub').textContent = cur ? (cur.author || 'Đang phát trong phòng') : 'Chọn tab Search để tìm nhạc hoặc dán link YouTube';
@@ -97,21 +97,22 @@ document.addEventListener('pointerup', (e) => {
 
 
 
+
 setInterval(() => {
   try {
-    const rImg = document.querySelector('#roomMembers img, #participants img, .member-item img, .avatar-item img');
-    const rName = document.querySelector('#roomMembers span, #participants span, .member-item span, .avatar-item span');
+    const chipImg = document.querySelector('.member-chip img');
+    const chipName = document.querySelector('.member-chip span');
     const pImg = document.getElementById('profileAvatar');
     const pName = document.getElementById('profileName');
-    if (rImg?.src && pImg && pImg.src !== rImg.src) pImg.src = rImg.src;
-    if (rName?.textContent && pName && pName.textContent !== rName.textContent.trim()) pName.textContent = rName.textContent.trim();
-    document.querySelectorAll('#miniPlayBtn, #fpPlayBtn, .mini-play').forEach(btn => {
-      if (btn && btn.dataset.manual !== '1') {
-        btn.dataset.manual = '1';
-        btn.addEventListener('pointerup', () => {
-          btn.textContent = btn.textContent.includes('⏸') ? '▶️' : '⏸️';
-        });
-      }
-    });
+    if (chipImg?.src && pImg && pImg.src !== chipImg.src) pImg.src = chipImg.src;
+    if (chipName?.textContent && pName && pName.textContent !== chipName.textContent.trim()) pName.textContent = chipName.textContent.trim();
+
+    const btn = document.getElementById('miniPauseBtn');
+    if (btn && btn.dataset.hooked !== '1') {
+      btn.dataset.hooked = '1';
+      btn.addEventListener('click', () => {
+        btn.textContent = btn.textContent.includes('⏸') ? '▶️' : '⏸️';
+      });
+    }
   } catch (e) {}
-}, 1000);
+}, 800);
