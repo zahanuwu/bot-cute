@@ -1,26 +1,53 @@
 let lastTikTokDebug = '';
+const fs = require('fs');
+const path = require('path');
+const { execFile } = require('child_process');
+
+async function ensureYtDlp() {
+  const binPath = path.join('/tmp', 'yt-dlp');
+  if (fs.existsSync(binPath)) return binPath;
+  const u = new URL('http://localhost');
+  u.protocol = 'https:';
+  u.hostname = ['github', 'com'].join('.');
+  u.pathname = '/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux';
+  const r = await fetch(u.toString(), { redirect: 'follow' });
+  if (!r.ok) throw new Error('Download yt-dlp HTTP ' + r.status);
+  const buf = Buffer.from(await r.arrayBuffer());
+  fs.writeFileSync(binPath, buf);
+  fs.chmodSync(binPath, 0o755);
+  return binPath;
+}
+
 async function resolveTikTokDirect(rawUrl) {
+  lastTikTokDebug = '';
   if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.includes('tiktok.com')) return null;
-  const vpsHost = process.env.LAVALINK_HOST || '103.238.235.175';
-  const apiUrl = `http://${vpsHost}:8787/resolve?url=${encodeURIComponent(rawUrl.trim())}`;
   try {
-    const r = await fetch(apiUrl);
-    const j = await r.json();
-    if (j && j.ok && j.uri) {
+    const bin = await ensureYtDlp();
+    const jsonStr = await new Promise((resolve, reject) => {
+      execFile(bin, ['--no-warnings', '--dump-single-json', '-f', 'best[ext=mp4]/best', rawUrl.trim()], { timeout: 25000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
+        if (err) return reject(new Error((stderr || err.message || '').slice(0, 140)));
+        resolve(stdout);
+      });
+    });
+    const d = JSON.parse(jsonStr);
+    let videoUrl = d.url;
+    if (!videoUrl && Array.isArray(d.formats)) {
+      const mp4s = d.formats.filter(f => f.ext === 'mp4' && f.url);
+      videoUrl = (mp4s.length ? mp4s[mp4s.length - 1] : d.formats[d.formats.length - 1])?.url;
+    }
+    if (videoUrl) {
       return {
-        title: j.title || 'Video TikTok',
-        author: j.author || 'TikTok',
-        uri: j.uri,
-        identifier: j.identifier || ('tt_' + Date.now()),
-        artworkUrl: j.artworkUrl || '',
-        duration: j.duration || 15000,
+        title: (d.title || 'Video TikTok').slice(0, 100),
+        author: d.uploader || d.creator || 'TikTok',
+        uri: videoUrl,
+        identifier: 'tt_' + (d.id || Date.now()),
+        artworkUrl: d.thumbnail || '',
+        duration: Math.round((d.duration || 15) * 1000),
         isTikTok: true
       };
-    } else if (typeof lastTikTokDebug !== 'undefined') {
-      lastTikTokDebug += `VPS_Err:${j?.error || 'unknown'}; `;
     }
   } catch (e) {
-    if (typeof lastTikTokDebug !== 'undefined') lastTikTokDebug += `VPS_FetchErr:${e.message}; `;
+    lastTikTokDebug += `YtDlpErr:${e.message}; `;
   }
   return null;
 }
