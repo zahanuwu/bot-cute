@@ -937,9 +937,18 @@ flags: MessageFlags.IsComponentsV2
         }
 
         if (foundTrack.loadType === 'playlist') {
-          await audioPlayer.queue.add(foundTrack.tracks);
+          const list = foundTrack.tracks.slice(0, 100);
+          await audioPlayer.queue.add(list[0]);
           if (!audioPlayer.playing && !audioPlayer.paused) await audioPlayer.play();
-          return interaction.editReply('✅ Đã thêm playlist **' + (foundTrack.playlist?.name || 'Danh sách phát') + '** (' + foundTrack.tracks.length + ' bài)!');
+          if (list.length > 1) {
+            (async () => {
+              for (const tr of list.slice(1)) {
+                await new Promise(z => setTimeout(z, 800));
+                await audioPlayer.queue.add(tr).catch(() => {});
+              }
+            })();
+          }
+          return interaction.editReply("✅ Đang phát bài 1 và tự động nạp ngầm **" + (list.length - 1) + "** bài còn lại từ playlist **" + (foundTrack.playlist?.name || "Danh sách phát") + "**!");
         } else {
           await audioPlayer.queue.add(foundTrack.tracks[0]);
           if (!audioPlayer.playing && !audioPlayer.paused) await audioPlayer.play();
