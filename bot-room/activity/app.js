@@ -267,7 +267,7 @@ setInterval(async () => {
 
 // Bộ điều khiển sạch 100% cho 6 nút trong #fullPlayer & đồng bộ nhạc/video
 (function setupCleanFullPlayer() {
-  setInterval(() => {
+  const fpTimer = setInterval(() => {
     const fp = document.getElementById('fullPlayer');
     if (!fp) return;
     fp.style.zIndex = '9999';
@@ -320,5 +320,6 @@ setInterval(async () => {
       btn.addEventListener('click', handler);
       oldBtn.parentNode.replaceChild(btn, oldBtn);
     });
-  }, 500);
+    if (rawBtns.slice(0, 6).every(b => b.dataset.cleanFp === '1')) clearInterval(fpTimer);
+  }, 1200);
 })();
