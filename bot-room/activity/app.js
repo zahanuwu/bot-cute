@@ -103,8 +103,15 @@ document.addEventListener('pointerup', (e) => {
 
 
 
+
 let cachedGuildIcon = null, iconFetched = false, authStarted = false;
 const CDN_BASE = String.fromCharCode(104,116,116,112,115,58,47,47,99,100,110,46,100,105,115,99,111,114,100,97,112,112,46,99,111,109);
+
+try {
+  const saved = JSON.parse(localStorage.getItem('bot_room_me') || 'null');
+  if (saved && saved.name && saved.name !== 'Thành viên') currentUser = saved;
+} catch (e) {}
+
 setInterval(async () => {
   try {
     if (!iconFetched && currentChannelId) {
@@ -137,16 +144,58 @@ setInterval(async () => {
           if (u && u.id) {
             const av = u.avatar ? `${CDN_BASE}/avatars/${u.id}/${u.avatar}.png?size=256` : `${CDN_BASE}/embed/avatars/0.png`;
             currentUser = { id: u.id, name: u.global_name || u.username || 'Thành viên', avatar: av };
+            localStorage.setItem('bot_room_me', JSON.stringify(currentUser));
           }
         }
       } catch (e) {}
     }
 
+    const members = [];
+    document.querySelectorAll('#membersRow .member-chip').forEach(chip => {
+      const im = chip.querySelector('img');
+      const sp = chip.querySelector('span');
+      const name = sp ? sp.textContent.trim() : '';
+      const avatar = im ? im.src : '';
+      if (name && avatar) members.push({ name, avatar });
+    });
+
+    if ((!currentUser || currentUser.name === 'Thành viên') && members.length === 1) {
+      currentUser = { id: members[0].name, name: members[0].name, avatar: members[0].avatar };
+      localStorage.setItem('bot_room_me', JSON.stringify(currentUser));
+    }
+
     const pImg = document.getElementById('profileAvatar');
     const pName = document.getElementById('profileName');
-    if (currentUser && currentUser.id !== 'guest') {
-      if (currentUser.avatar && pImg && !pImg.src.includes(currentUser.avatar)) pImg.src = proxImg(currentUser.avatar);
-      if (currentUser.name && pName && pName.textContent !== currentUser.name) pName.textContent = currentUser.name;
+    if (currentUser && currentUser.name && currentUser.name !== 'Thành viên') {
+      if (currentUser.avatar && pImg && pImg.src !== currentUser.avatar) pImg.src = currentUser.avatar;
+      if (pName && pName.textContent !== currentUser.name) pName.textContent = currentUser.name;
+    }
+
+    if (pName && members.length > 0) {
+      let picker = document.getElementById('meQuickPicker');
+      if (!picker) {
+        picker = document.createElement('div');
+        picker.id = 'meQuickPicker';
+        picker.style.cssText = 'display:flex;gap:14px;justify-content:center;margin-top:16px;flex-wrap:wrap;';
+        pName.parentElement.appendChild(picker);
+      }
+      const key = members.map(m => m.name + m.avatar).join('|');
+      if (picker.dataset.key !== key) {
+        picker.dataset.key = key;
+        picker.innerHTML = '';
+        members.forEach(m => {
+          const btn = document.createElement('div');
+          btn.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);';
+          btn.innerHTML = `<img src="${m.avatar}" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid #d4af37;"><span style="font-size:12px;color:#fff;font-weight:600;">${m.name}</span>`;
+          btn.addEventListener('pointerup', () => {
+            currentUser = { id: m.name, name: m.name, avatar: m.avatar };
+            localStorage.setItem('bot_room_me', JSON.stringify(currentUser));
+            if (pImg) pImg.src = m.avatar;
+            if (pName) pName.textContent = m.name;
+          });
+          picker.appendChild(btn);
+        });
+      }
     }
 
     const curTitle = document.getElementById('miniTitle') ? document.getElementById('miniTitle').textContent : '';
