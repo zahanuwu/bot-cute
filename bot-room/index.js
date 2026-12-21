@@ -226,23 +226,27 @@ function buildModernPlayerV2(player) {
 .setThumbnailAccessory(new ThumbnailBuilder().setURL(artwork));
 const row1 = new ActionRowBuilder().addComponents(
 new ButtonBuilder().setCustomId('music_prev').setEmoji('⏮️').setStyle(ButtonStyle.Secondary),
+new ButtonBuilder().setCustomId('music_rw_5m').setLabel('-5p').setEmoji('⏪').setStyle(ButtonStyle.Secondary),
 new ButtonBuilder().setCustomId('music_pause').setEmoji(player.paused ? '▶️' : '⏸️').setStyle(ButtonStyle.Secondary),
-new ButtonBuilder().setCustomId('music_skip').setEmoji('⏭️').setStyle(ButtonStyle.Secondary),
-new ButtonBuilder().setCustomId('music_add').setEmoji('➕').setStyle(ButtonStyle.Secondary),
-new ButtonBuilder().setCustomId('music_launch_activity').setLabel('Mở trình phát').setEmoji('🚀').setStyle(ButtonStyle.Primary)
+new ButtonBuilder().setCustomId('music_fw_5m').setLabel('+5p').setEmoji('⏩').setStyle(ButtonStyle.Secondary),
+new ButtonBuilder().setCustomId('music_skip').setEmoji('⏭️').setStyle(ButtonStyle.Secondary)
 );
 const row2 = new ActionRowBuilder().addComponents(
+new ButtonBuilder().setCustomId('music_add').setEmoji('➕').setStyle(ButtonStyle.Secondary),
 new ButtonBuilder().setCustomId('music_loop').setEmoji(loopIcon).setStyle(ButtonStyle.Secondary),
 new ButtonBuilder().setCustomId('music_vol_down').setEmoji('🔉').setStyle(ButtonStyle.Secondary),
 new ButtonBuilder().setCustomId('music_vol_up').setLabel(`${player.volume || 150}%`).setEmoji('🔊').setStyle(ButtonStyle.Secondary),
-new ButtonBuilder().setCustomId('music_queue').setLabel(`Hàng đợi (${player.queue.tracks.length})`).setEmoji('📜').setStyle(ButtonStyle.Secondary),
-new ButtonBuilder().setCustomId('music_stop').setEmoji('⏹️').setStyle(ButtonStyle.Danger)
+new ButtonBuilder().setCustomId('music_queue').setLabel(`Hàng đợi (${player.queue.tracks.length})`).setEmoji('📜').setStyle(ButtonStyle.Secondary)
+);
+const row3 = new ActionRowBuilder().addComponents(
+new ButtonBuilder().setCustomId('music_launch_activity').setLabel('Mở trình phát').setEmoji('🚀').setStyle(ButtonStyle.Primary),
+new ButtonBuilder().setCustomId('music_stop').setLabel('Dừng').setEmoji('⏹️').setStyle(ButtonStyle.Danger)
 );
 const container = new ContainerBuilder()
 .setAccentColor(0x5865f2)
 .addSectionComponents(headerSection)
 .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
-.addActionRowComponents(row1, row2);
+.addActionRowComponents(row1, row2, row3);
 return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 function syncPlayerToWeb(player) {
@@ -840,8 +844,7 @@ return interaction.update(buildModernPlayerV2(player));
 if (interaction.customId === 'music_skip') {
   await interaction.deferReply({ ephemeral: true });
   if (player.queue.tracks.length === 0) {
-    await player.stopPlaying().catch(() => {});
-    return interaction.editReply("⏭️ Đã dừng bài hiện tại (hàng đợi đang trống).");
+    return interaction.editReply("⏭️ Hiện không có bài tiếp theo để chuyển!");
   }
   await player.skip().catch(() => {});
   return interaction.editReply("⏭️ Đã qua bài tiếp theo!");
@@ -858,6 +861,15 @@ if (interaction.customId === 'music_prev') {
   await player.seek(0).catch(() => {});
   syncPlayerToWeb(player);
   return interaction.editReply("⏮️ Đã phát lại từ đầu bài!");
+}
+if (interaction.customId === 'music_rw_5m' || interaction.customId === 'music_fw_5m') {
+  await interaction.deferUpdate();
+  const delta = interaction.customId === 'music_fw_5m' ? 300000 : -300000;
+  const dur = player.queue.current?.info?.duration || 0;
+  const target = Math.max(0, Math.min(dur > 5000 ? dur - 5000 : dur, (player.position || 0) + delta));
+  await player.seek(target).catch(() => {});
+  syncPlayerToWeb(player);
+  return interaction.editReply(buildModernPlayerV2(player));
 }
 if (interaction.customId === 'music_vol_down' || interaction.customId === 'music_vol_up') {
   const step = interaction.customId === 'music_vol_up' ? 20 : -20;
