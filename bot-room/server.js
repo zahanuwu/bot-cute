@@ -144,6 +144,55 @@ function startWebServer(client) {
     });
   });
 
+
+  const tiktokCache = new Map();
+  async function resolveTikTok(rawUrl) {
+    if (tiktokCache.has(rawUrl)) {
+      const c = tiktokCache.get(rawUrl);
+      if (Date.now() - c.ts < 1800000) return c.data;
+    }
+    try {
+      const r = await fetch(`https://tikwm.com{encodeURIComponent(rawUrl)}&hd=1`);
+      const j = await r.json();
+      if (j && j.code === 0 && j.data && (j.data.hdplay || j.data.play)) {
+        const d = {
+          title: (j.data.title || 'Video TikTok').slice(0, 100),
+          author: j.data.author?.nickname || j.data.author?.unique_id || 'TikTok',
+          uri: j.data.hdplay || j.data.play,
+          rawUrl,
+          identifier: 'tt_' + (j.data.id || Date.now()),
+          artworkUrl: j.data.cover || j.data.origin_cover || '',
+          duration: (j.data.duration || 15) * 1000,
+          isTikTok: true
+        };
+        tiktokCache.set(rawUrl, { ts: Date.now(), data: d });
+        tiktokCache.set(d.uri, { ts: Date.now(), data: d });
+        return d;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  app.get('/api/tiktok-stream', async (req, res) => {
+    try {
+      const u = req.query.url;
+      if (!u) return res.status(400).end();
+      const headers = { 'User-Agent': 'Mozilla/5.0' };
+      if (req.headers.range) headers['Range'] = req.headers.range;
+      const upstream = await fetch(u, { headers });
+      res.status(upstream.status);
+      ['content-type', 'content-length', 'content-range', 'accept-ranges'].forEach(h => {
+        const v = upstream.headers.get(h);
+        if (v) res.setHeader(h, v);
+      });
+      if (!upstream.headers.get('content-type')) res.setHeader('Content-Type', 'video/mp4');
+      const { Readable } = await import('stream');
+      Readable.fromWeb(upstream.body).pipe(res);
+    } catch (e) {
+      res.status(502).end();
+    }
+  });
+
   // Tìm kiếm trực tiếp trên tab Search của Web Activity
   app.get('/api/search', async (req, res) => {
     try {
@@ -153,7 +202,11 @@ function startWebServer(client) {
       if (!node) return res.json({ tracks: [] });
 
           const isUrl = q.startsWith('http://') || q.startsWith('https://');
-    const result = await node.search({ query: isUrl ? q : `ytsearch:${q}` }, null);
+      if (isUrl && /tiktok\.com/i.test(q)) {
+        const tt = await resolveTikTok(q);
+        if (tt) return res.json({ tracks: [tt] });
+      }
+      const result = await node.search({ query: isUrl ? q : `ytsearch:${q}` }, null);
       const tracks = (result?.tracks || []).slice(0, 15).map((t) => ({
         title: t.info.title,
         author: t.info.author,
@@ -190,9 +243,26 @@ function startWebServer(client) {
           });
         }
         if (!player.connected) await player.connect();
-        const searchRes = await player.search({ query: payload.uri }, user);
+        let targetUri = payload.uri;
+        let ttMeta = null;
+        if (/tiktok\.com/i.test(targetUri)) {
+          ttMeta = await resolveTikTok(targetUri);
+          if (ttMeta) targetUri = ttMeta.uri;
+        } else if (tiktokCache.has(targetUri)) {
+          ttMeta = tiktokCache.get(targetUri).data;
+        }
+        const searchRes = await player.search({ query: targetUri }, user);
         if (searchRes?.tracks?.length) {
-          await player.queue.add(searchRes.tracks[0]);
+          const tr = searchRes.tracks[0];
+          if (ttMeta) {
+            tr.info.title = ttMeta.title;
+            tr.info.author = ttMeta.author;
+            tr.info.artworkUrl = ttMeta.artworkUrl;
+            tr.info.identifier = ttMeta.identifier;
+            tr.info.uri = ttMeta.uri;
+            tr.pluginInfo = { ...(tr.pluginInfo || {}), isTikTok: true, videoUrl: ttMeta.uri };
+          }
+          await player.queue.add(tr);
           if (!player.playing && !player.paused) await player.play();
         }
       } else if (action === 'togglePause' && player) {

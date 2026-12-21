@@ -48,7 +48,38 @@ function updateUI(s) {
   const likes = s.playlists?.likedSongs || [];
   document.getElementById('likedCount').textContent = `${likes.length} bài`;
   renderTrackList('likedList', likes, false);
-  if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) { lastVideoId = cur.identifier; ytPlayer.loadVideoById(cur.identifier); ytPlayer.mute(); }
+  const ytBox = document.getElementById('ytPlayer');
+  let ttVid = document.getElementById('ttVideoPlayer');
+  const isTT = !!(cur && (cur.isTikTok || (cur.identifier && String(cur.identifier).startsWith('tt_')) || (cur.uri && /tikwm|tiktokcdn/i.test(cur.uri))));
+  if (isTT && cur.uri) {
+    if (ytBox) ytBox.style.display = 'none';
+    if (ytPlayer?.pauseVideo) try { ytPlayer.pauseVideo(); } catch (e) {}
+    if (!ttVid && ytBox && ytBox.parentElement) {
+      ttVid = document.createElement('video');
+      ttVid.id = 'ttVideoPlayer';
+      ttVid.setAttribute('playsinline', '');
+      ttVid.setAttribute('webkit-playsinline', '');
+      ttVid.controls = true;
+      ttVid.muted = true;
+      ttVid.autoplay = true;
+      ttVid.loop = true;
+      ttVid.style.cssText = 'width:100%;height:100%;max-height:62vh;object-fit:contain;background:#000;border-radius:14px;';
+      ytBox.parentElement.appendChild(ttVid);
+    }
+    if (ttVid) {
+      ttVid.style.display = 'block';
+      const streamSrc = `/api/tiktok-stream?url=${encodeURIComponent(cur.uri)}`;
+      if (lastVideoId !== cur.identifier) {
+        lastVideoId = cur.identifier;
+        ttVid.src = streamSrc;
+        ttVid.play().catch(() => {});
+      }
+    }
+  } else {
+    if (ttVid) { try { ttVid.pause(); } catch (e) {} ttVid.style.display = 'none'; }
+    if (ytBox) ytBox.style.display = 'block';
+    if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) { lastVideoId = cur.identifier; ytPlayer.loadVideoById(cur.identifier); ytPlayer.mute(); }
+  }
 }
 async function syncRoom() {
   if (!currentChannelId) return;
