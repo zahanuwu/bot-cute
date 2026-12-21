@@ -351,6 +351,15 @@ client.lavalink.on('queueEnd', async (player) => {
       await ch.delete().catch(() => {});
     }
   }, 5000);
+  setTimeout(async () => {
+    const ch = client.channels.cache.get(player.voiceChannelId);
+    if (ch && ch.members.filter(m => !m.user.bot).size === 0 && db.activeRooms[ch.id]) {
+      await player.destroy().catch(() => {});
+      delete db.activeRooms[ch.id];
+      saveDB();
+      await ch.delete().catch(() => {});
+    }
+  }, 5000);
 // Hỗ trợ chế độ Radio (Autoplay) từ Web Activity
 if (sharedState.radioRooms.has(player.voiceChannelId) && player.queue.previous.length > 0) {
 const lastTrack = player.queue.previous[0];
@@ -773,6 +782,10 @@ if (interaction.customId === 'music_vol_down' || interaction.customId === 'music
   const step = interaction.customId === 'music_vol_up' ? 20 : -20;
   const nextVol = Math.min(200, Math.max(10, (player.volume || 150) + step));
   await player.setVolume(nextVol);
+  const gain = Math.max(-0.25, Math.min(0.25, (nextVol - 100) / 400));
+  if (player.filterManager?.setEQ) {
+    await player.filterManager.setEQ(Array.from({ length: 15 }, (_, band) => ({ band, gain }))).catch(() => {});
+  }
   const gain = Math.max(-0.25, Math.min(0.25, (nextVol - 100) / 400));
   if (player.filterManager?.setEQ) {
     await player.filterManager.setEQ(Array.from({ length: 15 }, (_, band) => ({ band, gain }))).catch(() => {});
