@@ -77,7 +77,7 @@ socket.on('syncPlayer', (t) => { lastStateStr = ''; updateUI({ current: t }); })
     if (cfg.clientId && SDKClass) {
       const sdk = new SDKClass(cfg.clientId);
       await sdk.ready();
-      if (sdk.channelId) currentChannelId = sdk.channelId;
+      window._sdk = sdk; if (sdk.channelId) currentChannelId = sdk.channelId;
     }
   } catch (e) { console.error(e); }
   if (currentChannelId) { socket.emit('joinRoom', currentChannelId); await syncRoom(); }
@@ -100,8 +100,9 @@ document.addEventListener('pointerup', (e) => {
 
 
 
-let cachedGuildIcon = null, iconFetched = false;
-setInterval(() => {
+
+let cachedGuildIcon = null, iconFetched = false, selfResolved = false;
+setInterval(async () => {
   try {
     if (!iconFetched && currentChannelId) {
       iconFetched = true;
@@ -109,6 +110,18 @@ setInterval(() => {
         .then(r => r.json())
         .then(d => { if (d?.url) cachedGuildIcon = proxImg(d.url); else iconFetched = false; })
         .catch(() => { iconFetched = false; });
+    }
+
+    if (!selfResolved && window._sdk?.commands?.getInstanceConnectedParticipants) {
+      try {
+        const pRes = await window._sdk.commands.getInstanceConnectedParticipants();
+        const me = pRes?.participants?.[0];
+        if (me?.id) {
+          selfResolved = true;
+          const av = me.avatar ? `https://discordapp.com{me.id}/${me.avatar}.png?size=256` : 'https://discordapp.com';
+          currentUser = { id: me.id, name: me.global_name || me.username || 'Thành viên', avatar: av };
+        }
+      } catch (e) {}
     }
 
     const pImg = document.getElementById('profileAvatar');
