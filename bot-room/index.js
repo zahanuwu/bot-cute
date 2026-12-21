@@ -1,53 +1,26 @@
 let lastTikTokDebug = '';
 async function resolveTikTokDirect(rawUrl) {
-  lastTikTokDebug = '';
   if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.includes('tiktok.com')) return null;
-  let target = rawUrl.trim();
-  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+  const vpsHost = process.env.LAVALINK_HOST || '103.238.235.175';
+  const apiUrl = `http://${vpsHost}:8787/resolve?url=${encodeURIComponent(rawUrl.trim())}`;
   try {
-    const r0 = await fetch(target, { redirect: 'follow', headers: { 'User-Agent': ua } });
-    if (r0 && r0.url && r0.url.includes('/video/')) target = r0.url.split('?')[0];
-  } catch (e) {
-    lastTikTokDebug += `RedirectErr:${e.message}; `;
-  }
-  try {
-    const u = new URL('http://localhost');
-    u.protocol = 'https:';
-    u.hostname = ['www', 'tikwm', 'com'].join('.');
-    u.pathname = '/api/';
-    u.searchParams.set('url', target);
-    u.searchParams.set('hd', '1');
-    const r = await fetch(u.toString(), {
-      method: 'POST',
-      headers: {
-        'User-Agent': ua,
-        'Accept': 'application/json, text/plain, */*',
-        'Referer': 'https://tikwm.com',
-        'Origin': 'https://tikwm.com'
-      }
-    });
-    const txt = await r.text();
-    let j = null;
-    try { j = JSON.parse(txt); } catch (pe) {
-      lastTikTokDebug += `TikWM_NonJSON(HTTP ${r.status}): ${txt.slice(0, 80)}; `;
-      return null;
-    }
-    if (j && j.code === 0 && j.data && (j.data.hdplay || j.data.play)) {
-      const videoDirect = j.data.hdplay || j.data.play;
+    const r = await fetch(apiUrl);
+    const j = await r.json();
+    if (j && j.ok && j.uri) {
       return {
-        title: (j.data.title || 'Video TikTok').slice(0, 100),
-        author: (j.data.author && (j.data.author.nickname || j.data.author.unique_id)) || 'TikTok',
-        uri: videoDirect,
-        identifier: 'tt_' + (j.data.id || Date.now()),
-        artworkUrl: j.data.cover || j.data.origin_cover || '',
-        duration: (j.data.duration || 15) * 1000,
+        title: j.title || 'Video TikTok',
+        author: j.author || 'TikTok',
+        uri: j.uri,
+        identifier: j.identifier || ('tt_' + Date.now()),
+        artworkUrl: j.artworkUrl || '',
+        duration: j.duration || 15000,
         isTikTok: true
       };
-    } else {
-      lastTikTokDebug += `TikWM_Code:${j?.code} Msg:${j?.msg || 'empty'}; `;
+    } else if (typeof lastTikTokDebug !== 'undefined') {
+      lastTikTokDebug += `VPS_Err:${j?.error || 'unknown'}; `;
     }
   } catch (e) {
-    lastTikTokDebug += `TikWM_FetchErr:${e.message}; `;
+    if (typeof lastTikTokDebug !== 'undefined') lastTikTokDebug += `VPS_FetchErr:${e.message}; `;
   }
   return null;
 }
