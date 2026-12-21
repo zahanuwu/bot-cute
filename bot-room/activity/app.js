@@ -314,13 +314,13 @@ setInterval(async () => {
     const v = document.getElementById('ttVideoPlayer');
     const st = window._roomState;
     if (!v || !st) return;
-    if (st.paused || st.playing === false) { if (!v.paused) v.pause(); return; }
-    if (v.paused && v.src) v.play().catch(() => {});
+    if (st.paused === true) { if (!v.paused) v.pause(); return; }
+    if (v.paused && v.src && v.readyState >= 2) v.play().catch(() => {});
     if (!v.duration || !isFinite(v.duration) || typeof st.position !== 'number') return;
     const elapsed = st.paused ? 0 : (Date.now() - (window._roomStateAt || Date.now()));
     const target = Math.max(0, ((st.position + elapsed + offsetMs) / 1000) % v.duration);
     v.playbackRate = 1.0;
-    if (force || Math.abs(target - v.currentTime) > 1.2) {
+    if (force || Math.abs(target - v.currentTime) > 2.5) {
       try { v.currentTime = target; } catch (e) {}
     }
   };
