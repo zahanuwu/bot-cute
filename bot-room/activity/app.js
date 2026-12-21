@@ -368,3 +368,27 @@ setInterval(() => {
   if (paused && !v.paused) v.pause();
   if (!paused && v.paused && v.src) v.play().catch(() => {});
 }, 300);
+
+(function(){
+  const origFetch = window.fetch;
+  window.fetch = async function(...args) {
+    const res = await origFetch.apply(this, args);
+    if (String(args[0]).includes('/api/state/')) {
+      res.clone().json().then(s => {
+        const v = document.getElementById('ttVideoPlayer');
+        const btns = document.querySelectorAll('#fullPlayer button');
+        if (btns.length >= 4) btns[3].textContent = s.paused ? '▶️' : '⏸️';
+        if (!v) return;
+        if (s.paused) { if (!v.paused) v.pause(); }
+        else {
+          if (v.paused && v.src) v.play().catch(()=>{});
+          if (typeof s.position === 'number' && v.duration) {
+            const t = ((s.position + 650) / 1000) % v.duration;
+            if (Math.abs(t - v.currentTime) > 1.2) v.currentTime = t;
+          }
+        }
+      }).catch(()=>{});
+    }
+    return res;
+  };
+})();
