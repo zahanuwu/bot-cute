@@ -178,6 +178,8 @@ function startWebServer(client) {
     if (!/^tt_[a-zA-Z0-9_-]+\.mp4$/.test(safeName)) return res.status(400).end();
     const fp = path.join('/tmp', safeName);
     if (!require('fs').existsSync(fp)) return res.status(404).end();
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Accept-Ranges', 'bytes');
     res.sendFile(fp);
   });
 
