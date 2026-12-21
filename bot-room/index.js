@@ -909,7 +909,7 @@ flags: MessageFlags.IsComponentsV2
         const cleanUrl = hasHttp ? rawInput.split('&')[0].split('?si=')[0] : rawInput;
         let foundTrack = null;
         const candidates = hasHttp
-          ? (cleanUrl.includes("https://spotify.com") ? ["ytsearch:" + cleanUrl] : [cleanUrl])
+          ? (cleanUrl.includes("https://spotify.com") ? ["ytsearch:" + ((await (await fetch("https://spotify.com"+encodeURIComponent(cleanUrl))).json().catch(()=>({}))).title || cleanUrl)] : [cleanUrl])
           : ['ytmsearch:' + cleanUrl, 'ytsearch:' + cleanUrl, 'scsearch:' + cleanUrl];
 
         if (hasHttp && (cleanUrl.includes('youtu.be/') || cleanUrl.includes('https://youtube.com'))) {
