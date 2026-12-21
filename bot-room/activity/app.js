@@ -248,3 +248,72 @@ setInterval(async () => {
     }
   } catch (e) {}
 }, 800);
+
+// Kích hoạt toàn bộ nút điều khiển trong màn hình Video / Lyrics (#fullPlayer) cho iOS & Android
+(function bindFullPlayerButtons() {
+  const wire = (selector, handler) => {
+    document.querySelectorAll(selector).forEach(btn => {
+      if (btn.dataset.fpBound === '1') return;
+      btn.dataset.fpBound = '1';
+      btn.style.cursor = 'pointer';
+      btn.style.position = 'relative';
+      btn.style.zIndex = '50';
+      let lastTap = 0;
+      const run = (e) => {
+        const now = Date.now();
+        if (now - lastTap < 350) return;
+        lastTap = now;
+        if (e && e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        handler(btn);
+      };
+      btn.addEventListener('touchend', run, { passive: false });
+      btn.addEventListener('click', run);
+    });
+  };
+
+  setInterval(() => {
+    const fp = document.getElementById('fullPlayer');
+    if (!fp) return;
+
+    // Nút thu nhỏ (v) góc trên trái
+    wire('#fullPlayer .fp-head button:first-child, #fullPlayer button[onclick*="closeFullPlayer"]', () => {
+      closeFullPlayer();
+    });
+
+    // Nút thả tim góc trên phải
+    wire('#fullPlayer .fp-head button:last-child, #fullPlayer button[onclick*="like"]', (btn) => {
+      btn.style.opacity = '0.7';
+      setTimeout(() => (btn.style.opacity = '1'), 200);
+      sendControl('toggleLike');
+    });
+
+    // 4 nút điều khiển dưới cùng: Prev, Play/Pause, Next, Stop
+    const ctrlBtns = fp.querySelectorAll('.fp-controls button, .player-controls button');
+    if (ctrlBtns.length >= 4) {
+      wire('#fullPlayer .fp-controls button:nth-child(1), #fullPlayer .player-controls button:nth-child(1)', () => sendControl('prev'));
+      wire('#fullPlayer .fp-controls button:nth-child(2), #fullPlayer .player-controls button:nth-child(2)', (btn) => {
+        sendControl('togglePause');
+        const tt = document.getElementById('ttVideoPlayer');
+        if (tt) {
+          if (tt.paused) tt.play().catch(() => {});
+          else tt.pause();
+        }
+        btn.textContent = btn.textContent.includes('⏸') ? '▶️' : '⏸️';
+      });
+      wire('#fullPlayer .fp-controls button:nth-child(3), #fullPlayer .player-controls button:nth-child(3)', () => sendControl('skip'));
+      wire('#fullPlayer .fp-controls button:nth-child(4), #fullPlayer .player-controls button:nth-child(4)', () => {
+        sendControl('stop');
+        closeFullPlayer();
+      });
+    } else {
+      // Dự phòng theo thuộc tính onclick gốc trên bất kỳ nút nào trong #fullPlayer
+      fp.querySelectorAll('button[onclick]').forEach(btn => {
+        const raw = btn.getAttribute('onclick');
+        wire(`#fullPlayer button[onclick="${raw.replace(/"/g, '\\"')}"]`, () => {
+          try { new Function(raw).call(btn); } catch (e) {}
+        });
+      });
+    }
+  }, 600);
+})();
