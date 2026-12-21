@@ -263,63 +263,41 @@ setInterval(async () => {
   } catch (e) {}
 }, 800);
 
-(function cleanMasterSync() {
-  const origFetch = window.fetch;
-  window.fetch = async function(...args) {
-    const res = await origFetch.apply(this, args);
-    if (String(args[0]).includes('/api/state/')) {
-      res.clone().json().then(st => {
-        const v = document.getElementById('ttVideoPlayer');
-        const fp = document.getElementById('fullPlayer');
-        if (fp) {
-          const vw = fp.querySelector('.video-wrap');
-          if (vw) vw.style.pointerEvents = 'none';
-          const btns = Array.from(fp.querySelectorAll('button'));
-          if (btns.length >= 6 && !fp.dataset.wiredClean) {
-            fp.dataset.wiredClean = '1';
-            const acts = [
-              () => { if (typeof closeFullPlayer === 'function') closeFullPlayer(); },
-              () => { if (typeof sendControl === 'function') sendControl('toggleLike'); },
-              () => { if (typeof sendControl === 'function') sendControl('prev'); },
-              () => { if (typeof sendControl === 'function') sendControl('togglePause'); },
-              () => { if (typeof sendControl === 'function') sendControl('skip'); },
-              () => { if (typeof sendControl === 'function') sendControl('stop'); if (typeof closeFullPlayer === 'function') closeFullPlayer(); }
-            ];
-            btns.slice(0, 6).forEach((oldB, i) => {
-              const nb = oldB.cloneNode(true);
-              nb.removeAttribute('onclick');
-              nb.style.pointerEvents = 'auto';
-              nb.style.zIndex = '9999';
-              let lock = 0;
-              const go = (e) => {
-                if (Date.now() - lock < 300) return;
-                lock = Date.now();
-                e.stopPropagation();
-                acts[i]();
-              };
-              nb.addEventListener('touchend', go, { passive: true });
-              nb.addEventListener('click', go);
-              oldB.parentNode.replaceChild(nb, oldB);
-            });
-          }
-          const newBtns = fp.querySelectorAll('button');
-          if (newBtns.length >= 4) newBtns[3].textContent = st.paused ? '▶️' : '⏸️';
-        }
-        if (!v) return;
-        if (st.paused) {
-          if (!v.paused) try { v.pause(); } catch (e) {}
-        } else {
-          if (v.paused && v.src) v.play().catch(() => {});
-          if (typeof st.position === 'number' && v.duration && isFinite(v.duration)) {
-            const target = ((st.position + 650) / 1000) % v.duration;
-            v.playbackRate = 1.0;
-            if (Math.abs(target - v.currentTime) > 1.2) {
-              try { v.currentTime = target; } catch (e) {}
-            }
-          }
-        }
-      }).catch(() => {});
-    }
-    return res;
+(function initSingleClickFP() {
+  const wireOnce = () => {
+    const fp = document.getElementById('fullPlayer');
+    if (!fp || fp.dataset.singleClickReady === '1') return;
+    const btns = Array.from(fp.querySelectorAll('button'));
+    if (btns.length < 6) return;
+    fp.dataset.singleClickReady = '1';
+    const vw = fp.querySelector('.video-wrap');
+    if (vw) vw.style.pointerEvents = 'none';
+
+    const acts = [
+      () => { if (typeof closeFullPlayer === 'function') closeFullPlayer(); },
+      () => { if (typeof sendControl === 'function') sendControl('toggleLike'); },
+      () => { if (typeof sendControl === 'function') sendControl('prev'); },
+      () => { if (typeof sendControl === 'function') sendControl('togglePause'); },
+      () => { if (typeof sendControl === 'function') sendControl('skip'); },
+      () => { if (typeof sendControl === 'function') sendControl('stop'); if (typeof closeFullPlayer === 'function') closeFullPlayer(); }
+    ];
+
+    btns.slice(0, 6).forEach((oldB, i) => {
+      const nb = oldB.cloneNode(true);
+      nb.removeAttribute('onclick');
+      nb.style.pointerEvents = 'auto';
+      nb.style.zIndex = '9999';
+      let last = 0;
+      nb.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (Date.now() - last < 800) return;
+        last = Date.now();
+        acts[i]();
+      });
+      oldB.parentNode.replaceChild(nb, oldB);
+    });
   };
+  document.addEventListener('click', wireOnce, true);
+  setTimeout(wireOnce, 800);
 })();
