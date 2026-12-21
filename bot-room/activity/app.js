@@ -358,3 +358,13 @@ setInterval(() => {
   if (isPaused && !v.paused) v.pause();
   if (!isPaused && v.paused && v.src) v.play().catch(() => {});
 }, 400);
+
+setInterval(() => {
+  const v = document.getElementById('ttVideoPlayer');
+  const btns = document.querySelectorAll('#fullPlayer button');
+  const pb = btns.length >= 4 ? btns[3] : null;
+  if (!v || !pb) return;
+  const paused = pb.textContent.includes('▶');
+  if (paused && !v.paused) v.pause();
+  if (!paused && v.paused && v.src) v.play().catch(() => {});
+}, 300);
