@@ -420,17 +420,37 @@ for (const guild of client.guilds.cache.values()) {
     await guild.commands.create(c).catch(() => {});
   }
 }
-for (const [id, data] of Object.entries(db.activeRooms)) {
-  const vc = client.channels.cache.get(id);
-  if (!vc) { delete db.activeRooms[id]; continue; }
-  if (data.isHiddenSleeping) continue;
-  if (vc.members.filter(m => !m.user.bot).size === 0) {
-    data.isHiddenSleeping = true;
-    await vc.permissionOverwrites.set([{ id: vc.guild.id, deny: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.Connect] }]).catch(() => {});
+async function cleanEmptyRooms() {
+  for (const [id, data] of Object.entries(db.activeRooms)) {
+    const ch = client.channels.cache.get(id);
+    if (!ch) { delete db.activeRooms[id]; continue; }
+    if (ch.members.filter((m) => !m.user.bot).size === 0) {
+      const p = client.lavalink.getPlayer(ch.guild.id);
+      if (p && p.voiceChannelId === id) await p.destroy().catch(() => {});
+      const denyEveryone = ch.permissionOverwrites.cache.get(ch.guild.id)?.deny;
+      db.userRoomPrefs[data.ownerId] = {
+        ...(db.userRoomPrefs[data.ownerId] || {}),
+        name: ch.name,
+        limit: ch.userLimit,
+        bitrate: ch.bitrate,
+        region: ch.rtcRegion,
+        locked: denyEveryone?.has(PermissionsBitField.Flags.Connect) || false,
+        hidden: denyEveryone?.has(PermissionsBitField.Flags.ViewChannel) || false,
+        pin: data.pin || ''
+      };
+      if (data.textChannelId) {
+        const txt = ch.guild.channels.cache.get(data.textChannelId);
+        if (txt) await txt.delete().catch(() => {});
+      }
+      await ch.delete().catch(() => {});
+      delete db.activeRooms[id];
+      saveDB();
+    }
   }
 }
-saveDB();
-});
+await cleanEmptyRooms();
+setInterval(cleanEmptyRooms, 15000);
+  });
 // ==========================================
 // XỬ LÝ VÀO / RỜI PHÒNG (JOIN-TO-CREATE + RANDOM CHÀO)
 // ==========================================
@@ -600,13 +620,20 @@ sharedState.updateTrack(leftChannel.id, null);
 playerMessages.delete(leftChannel.id);
 await player.destroy();
 }
-db.userRoomPrefs[room.ownerId] = {
-  ...(db.userRoomPrefs[room.ownerId] || {}),
-  name: leftChannel.name,
-  limit: leftChannel.userLimit,
-  bitrate: leftChannel.bitrate,
-  region: leftChannel.rtcRegion
-};
+      const everyonePerms = leftChannel.permissionOverwrites.cache.get(guild.id);
+      const isLocked = everyonePerms?.deny.has(PermissionsBitField.Flags.Connect) || false;
+      const isHidden = everyonePerms?.deny.has(PermissionsBitField.Flags.ViewChannel) || false;
+
+      db.userRoomPrefs[room.ownerId] = {
+        ...(db.userRoomPrefs[room.ownerId] || {}),
+        name: leftChannel.name,
+        limit: leftChannel.userLimit,
+        bitrate: leftChannel.bitrate,
+        region: leftChannel.rtcRegion,
+        locked: isLocked,
+        hidden: isHidden,
+        pin: room.pin || ''
+      };
 if (room.textChannelId) {
   const txtCh = guild.channels.cache.get(room.textChannelId);
   if (txtCh) await txtCh.delete().catch(() => {});
