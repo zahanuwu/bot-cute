@@ -1,27 +1,3 @@
-
-async function resolveTikTokBot(q) {
-  if (!q || !/tiktok\.com/i.test(q)) return null;
-  let target = q.trim();
-  try {
-    const r0 = await fetch(target, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0' } });
-    if (r0?.url && r0.url.includes('/video/')) target = r0.url.split('?')[0];
-  } catch (e) {}
-  try {
-    const r = await fetch(['https:/', 'www.tikwm.com', 'api', '?url='].join('/') + encodeURIComponent(target) + '&hd=1');
-    const j = await r.json();
-    if (j && j.code === 0 && j.data && (j.data.hdplay || j.data.play)) {
-      return {
-        title: (j.data.title || 'Video TikTok').slice(0, 100),
-        author: j.data.author?.nickname || j.data.author?.unique_id || 'TikTok',
-        uri: j.data.hdplay || j.data.play,
-        identifier: 'tt_' + (j.data.id || Date.now()),
-        artworkUrl: j.data.cover || j.data.origin_cover || ''
-      };
-    }
-  } catch (e) {}
-  return null;
-}
-
 require('dotenv').config();
 const {
   Client,
@@ -364,16 +340,7 @@ client.lavalink.on('queueEnd', async (player) => {
 // Hỗ trợ chế độ Radio (Autoplay) từ Web Activity
 if (sharedState.radioRooms.has(player.voiceChannelId) && player.queue.previous.length > 0) {
 const lastTrack = player.queue.previous[0];
-let __ttMeta = await resolveTikTokBot(`ytsearch:${lastTrack.info.author);
-      const res = await player.search({ query: (__ttMeta ? __ttMeta.uri : `ytsearch:${lastTrack.info.author)} ${lastTrack.info.title} mix` }, lastTrack.requester);
-      if (__ttMeta && res?.tracks?.length) {
-        res.tracks[0].info.title = __ttMeta.title;
-        res.tracks[0].info.author = __ttMeta.author;
-        res.tracks[0].info.artworkUrl = __ttMeta.artworkUrl;
-        res.tracks[0].info.identifier = __ttMeta.identifier;
-        res.tracks[0].info.uri = __ttMeta.uri;
-        res.tracks[0].pluginInfo = { ...(res.tracks[0].pluginInfo || {}), isTikTok: true, videoUrl: __ttMeta.uri };
-      }
+const res = await player.search({ query: `ytsearch:${lastTrack.info.author} ${lastTrack.info.title} mix` }, lastTrack.requester);
 const next = res?.tracks?.find((t) => t.info.identifier !== lastTrack.info.identifier);
 if (next) {
 await player.queue.add(next);

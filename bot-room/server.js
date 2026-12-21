@@ -147,16 +147,12 @@ function startWebServer(client) {
 
   const tiktokCache = new Map();
   async function resolveTikTok(rawUrl) {
-    try {
-      const headRes = await fetch(rawUrl, { method: 'GET', redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0' } });
-      if (headRes?.url && headRes.url.includes('/video/')) rawUrl = headRes.url.split('?')[0];
-    } catch (e) {}
     if (tiktokCache.has(rawUrl)) {
       const c = tiktokCache.get(rawUrl);
       if (Date.now() - c.ts < 1800000) return c.data;
     }
     try {
-      const r = await fetch(['https:/', 'www.tikwm.com', 'api', '?url='].join('/') + encodeURIComponent(rawUrl) + '&hd=1');
+      const r = await fetch(`https://tikwm.com{encodeURIComponent(rawUrl)}&hd=1`);
       const j = await r.json();
       if (j && j.code === 0 && j.data && (j.data.hdplay || j.data.play)) {
         const d = {
