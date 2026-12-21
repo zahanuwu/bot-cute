@@ -71,9 +71,7 @@ function getRandomLine(arr, userMention) {
 // ==========================================
 client.lavalink = new LavalinkManager({
   nodes: [
-    { id: 'sg1', host: 'sg-1.' + 'nazha.online', port: 443, authorization: 'https://discord.' + 'gg/XeSCnk57ZF', secure: true, retryAmount: 3, retryDelay: 3000 },
-    { id: 'sere', host: 'lavalinkv4.' + 'serenetia.com', port: 443, authorization: 'https://dsc.' + 'gg/ajidevserver', secure: true, retryAmount: 3, retryDelay: 3000 },
-    { id: 'sg2', host: 'sg-2.' + 'nazha.online', port: 443, authorization: 'https://discord.' + 'gg/XeSCnk57ZF', secure: true, retryAmount: 3, retryDelay: 3000 }
+    { id: 'my-vps', host: '103.238.235.175', port: 2333, authorization: 'matkhau_lavalink_cua_ban', secure: false, retryAmount: 5, retryDelay: 3000 }
   ],
   sendToShard: (guildId, payload) => {
     const guild = client.guilds.cache.get(guildId);
