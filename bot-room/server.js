@@ -173,6 +173,14 @@ function startWebServer(client) {
     return null;
   }
 
+    app.get('/api/tiktok-file/:file', (req, res) => {
+    const safeName = path.basename(req.params.file || '');
+    if (!/^tt_[a-zA-Z0-9_-]+\.mp4$/.test(safeName)) return res.status(400).end();
+    const fp = path.join('/tmp', safeName);
+    if (!require('fs').existsSync(fp)) return res.status(404).end();
+    res.sendFile(fp);
+  });
+
   app.get(['/api/tiktok-stream', '/api/tiktok-stream/video.mp4'], async (req, res) => {
     try {
       const u = req.query.url;

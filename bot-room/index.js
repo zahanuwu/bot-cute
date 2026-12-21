@@ -30,22 +30,28 @@ async function resolveTikTokDirect(rawUrl) {
       });
     });
     const d = JSON.parse(jsonStr);
-    let videoUrl = d.url;
-    if (!videoUrl && Array.isArray(d.formats)) {
-      const mp4s = d.formats.filter(f => f.ext === 'mp4' && f.url);
-      videoUrl = (mp4s.length ? mp4s[mp4s.length - 1] : d.formats[d.formats.length - 1])?.url;
+    const vidId = String(d.id || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '');
+    const outFile = path.join('/tmp', `tt_${vidId}.mp4`);
+    if (!fs.existsSync(outFile) || fs.statSync(outFile).size < 10000) {
+      await new Promise((resolve, reject) => {
+        execFile(bin, ['--no-warnings', '-f', 'best[ext=mp4]/best', '--merge-output-format', 'mp4', '-o', outFile, rawUrl.trim()], { timeout: 45000 }, (err, stdout, stderr) => {
+          if (err) return reject(new Error((stderr || err.message || '').slice(0, 140)));
+          resolve();
+        });
+      });
     }
-    if (videoUrl) {
-      return {
-        title: (d.title || 'Video TikTok').slice(0, 100),
-        author: d.uploader || d.creator || 'TikTok',
-        uri: videoUrl,
-        identifier: 'tt_' + (d.id || Date.now()),
-        artworkUrl: d.thumbnail || '',
-        duration: Math.round((d.duration || 15) * 1000),
-        isTikTok: true
-      };
-    }
+    const baseUrl = (process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL || '').replace(/\/$/, '');
+    if (!baseUrl) lastTikTokDebug += 'NoRenderUrl; ';
+    const localMp4Url = `${baseUrl}/api/tiktok-file/tt_${vidId}.mp4`;
+    return {
+      title: (d.title || 'Video TikTok').slice(0, 100),
+      author: d.uploader || d.creator || 'TikTok',
+      uri: localMp4Url,
+      identifier: 'tt_' + vidId,
+      artworkUrl: d.thumbnail || '',
+      duration: Math.round((d.duration || 15) * 1000),
+      isTikTok: true
+    };
   } catch (e) {
     lastTikTokDebug += `YtDlpErr:${e.message}; `;
   }
@@ -997,10 +1003,9 @@ flags: MessageFlags.IsComponentsV2
         for (const item of candidates) {
           try {
             const ttMeta = await resolveTikTokDirect(item);
-            const baseUrl = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'http://127.0.0.1:' + (process.env.PORT || 3000)).replace(/\/$/, '');
-            const searchQ = ttMeta ? `${baseUrl}/api/tiktok-stream/video.mp4?url=${encodeURIComponent(ttMeta.uri)}` : item;
+            const searchQ = ttMeta ? ttMeta.uri : item;
             const result = await audioPlayer.search({ query: searchQ }, interaction.user);
-            if (!result || !result.tracks || !result.tracks.length) { lastTikTokDebug += `LavalinkLoadType:${result?.loadType || 'none'}; `; } if (result && result.tracks && result.tracks.length > 0) {
+            if (!result || !result.tracks || !result.tracks.length) { lastTikTokDebug += `LavalinkLoadType:${result?.loadType || 'none'}(${result?.exception?.message || ''}); `; } if (result && result.tracks && result.tracks.length > 0) {
               if (ttMeta) {
                 const tr = result.tracks[0];
                 tr.info.title = ttMeta.title;

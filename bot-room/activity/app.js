@@ -50,7 +50,7 @@ function updateUI(s) {
   renderTrackList('likedList', likes, false);
   const ytBox = document.getElementById('ytPlayer');
   let ttVid = document.getElementById('ttVideoPlayer');
-  const isTT = !!(cur && (cur.isTikTok || (cur.identifier && String(cur.identifier).startsWith('tt_')) || (cur.uri && /tikwm|tiktokcdn/i.test(cur.uri))));
+  const isTT = !!(cur && (cur.isTikTok || (cur.identifier && String(cur.identifier).startsWith('tt_')) || (cur.uri && /tiktok-file|tikwm|tiktokcdn/i.test(cur.uri))));
   if (isTT && cur.uri) {
     if (ytBox) ytBox.style.display = 'none';
     if (ytPlayer?.pauseVideo) try { ytPlayer.pauseVideo(); } catch (e) {}
@@ -68,7 +68,7 @@ function updateUI(s) {
     }
     if (ttVid) {
       ttVid.style.display = 'block';
-      const streamSrc = `/api/tiktok-stream?url=${encodeURIComponent(cur.uri)}`;
+      const streamSrc = cur.uri.includes('/api/tiktok-file/') ? cur.uri : `/api/tiktok-stream?url=${encodeURIComponent(cur.uri)}`;
       if (lastVideoId !== cur.identifier) {
         lastVideoId = cur.identifier;
         ttVid.src = streamSrc;
