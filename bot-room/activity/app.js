@@ -266,8 +266,20 @@ setInterval(async () => {
 
 
 
-// Bộ điều khiển sạch 100% cho 6 nút trong #fullPlayer & đồng bộ nhạc/video
+// Bộ điều khiển đồng bộ tuyệt đối giữa #fullPlayer và server
 (function setupCleanFullPlayer() {
+  const triggerServerControl = (action) => {
+    try { if (typeof sendControl === 'function') sendControl(action); } catch (e) {}
+    try {
+      if (typeof socket !== 'undefined' && socket && typeof currentChannelId !== 'undefined' && currentChannelId) {
+        socket.emit('control', { channelId: currentChannelId, action });
+      }
+    } catch (e) {}
+    [150, 450, 900].forEach(ms => setTimeout(() => {
+      try { if (typeof syncRoom === 'function') syncRoom(); } catch (e) {}
+    }, ms));
+  };
+
   const fpTimer = setInterval(() => {
     const fp = document.getElementById('fullPlayer');
     if (!fp) return;
@@ -280,33 +292,31 @@ setInterval(async () => {
 
     const actions = [
       () => { if (typeof closeFullPlayer === 'function') closeFullPlayer(); else fp.classList.remove('open', 'active'); },
-      (b) => { b.textContent = b.textContent === '🤍' ? '❤️' : '🤍'; sendControl('toggleLike'); },
-      () => sendControl('prev'),
-      (b) => {
-        const tt = document.getElementById('ttVideoPlayer');
-        const nextPaused = tt ? !tt.paused : (b.textContent.includes('⏸'));
-        fpPauseLockUntil = Date.now() + 1200;
-        if (tt) {
-          if (nextPaused) { try { tt.pause(); } catch (e) {} }
-          else { tt.play().catch(() => {}); }
-        }
-        b.textContent = nextPaused ? '▶️' : '⏸️';
-        sendControl('togglePause');
-        setTimeout(() => { if (typeof syncRoom === 'function') syncRoom(); }, 350);
-      },
-      () => sendControl('skip'),
+      (b) => { b.textContent = b.textContent === '🤍' ? '❤️' : '🤍'; triggerServerControl('toggleLike'); },
+      () => triggerServerControl('prev'),
       () => {
-        const tt = document.getElementById('ttVideoPlayer');
-        if (tt) { try { tt.pause(); } catch (e) {} }
-        sendControl('stop');
+        // Bấm vào nút pause của màn hình chính nếu có để kích hoạt đúng luồng gốc của app
+        const homePause = document.querySelector('#homeTab button[onclick*="togglePause"], .mini-player button[onclick*="togglePause"], #btnPlayPause');
+        if (homePause) {
+          homePause.click();
+        } else {
+          triggerServerControl('togglePause');
+        }
+        [150, 450, 900].forEach(ms => setTimeout(() => {
+          try { if (typeof syncRoom === 'function') syncRoom(); } catch (e) {}
+        }, ms));
+      },
+      () => triggerServerControl('skip'),
+      () => {
+        triggerServerControl('stop');
         if (typeof closeFullPlayer === 'function') closeFullPlayer();
       }
     ];
 
     rawBtns.slice(0, 6).forEach((oldBtn, idx) => {
-      if (oldBtn.dataset.cleanFp === '1') return;
+      if (oldBtn.dataset.cleanFp === '2') return;
       const btn = oldBtn.cloneNode(true);
-      btn.dataset.cleanFp = '1';
+      btn.dataset.cleanFp = '2';
       btn.removeAttribute('onclick');
       btn.style.pointerEvents = 'auto';
       btn.style.cursor = 'pointer';
@@ -325,6 +335,6 @@ setInterval(async () => {
       btn.addEventListener('click', handler);
       oldBtn.parentNode.replaceChild(btn, oldBtn);
     });
-    if (rawBtns.slice(0, 6).every(b => b.dataset.cleanFp === '1')) clearInterval(fpTimer);
-  }, 1200);
+    if (rawBtns.slice(0, 6).every(b => b.dataset.cleanFp === '2')) clearInterval(fpTimer);
+  }, 1000);
 })();
