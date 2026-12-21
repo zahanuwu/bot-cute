@@ -275,7 +275,7 @@ function buildModernPlayerV2(player) {
   const headerSection = new SectionBuilder()
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        `### [${track.info.title}](${track.info.uri})\n` +
+        `### ${(track.pluginInfo?.isTikTok || String(track.info.uri || '').includes('/api/tiktok-file/')) ? track.info.title : `[${track.info.title}](${track.info.uri})`}\n` +
         `👤 **${track.info.author}** • Yêu cầu: ${requester ? `<@${requester.id}>` : 'Thành viên'}\n` +
         `⏱️ \`${formatDuration(pos)}\`  ${buildProgressBar(pos, dur)}  \`${formatDuration(dur)}\``
       )
@@ -999,7 +999,7 @@ flags: MessageFlags.IsComponentsV2
 
         for (const item of candidates) {
           try {
-            const rawUrl = item; const ttMeta = await resolveTikTokDirect(item);
+            const ttMeta = await resolveTikTokDirect(item);
             const searchQ = ttMeta ? ttMeta.uri : item;
             const result = await audioPlayer.search({ query: searchQ }, interaction.user);
             if (!result || !result.tracks || !result.tracks.length) { lastTikTokDebug += `LavalinkLoadType:${result?.loadType || 'none'}(${result?.exception?.message || ''}); `; } if (result && result.tracks && result.tracks.length > 0) {
@@ -1009,7 +1009,7 @@ flags: MessageFlags.IsComponentsV2
                 tr.info.author = ttMeta.author;
                 tr.info.artworkUrl = ttMeta.artworkUrl;
                 tr.info.identifier = ttMeta.identifier;
-                tr.info.uri = rawUrl ? rawUrl.trim() : ttMeta.uri;
+                tr.info.uri = ttMeta.uri;
                 tr.pluginInfo = { ...(tr.pluginInfo || {}), isTikTok: true, videoUrl: ttMeta.uri };
               }
               foundTrack = result;
