@@ -277,7 +277,13 @@ setInterval(async () => {
       () => { if (typeof closeFullPlayer === 'function') closeFullPlayer(); },
       () => { if (typeof sendControl === 'function') sendControl('toggleLike'); },
       () => { if (typeof sendControl === 'function') sendControl('prev'); },
-      () => { if (typeof sendControl === 'function') sendControl('togglePause'); },
+      () => {
+        const v = document.getElementById('ttVideoPlayer');
+        const nextPaused = v ? !v.paused : !(window._roomState && window._roomState.paused);
+        if (window._roomState) window._roomState.paused = nextPaused;
+        if (v) { if (nextPaused) v.pause(); else v.play().catch(() => {}); }
+        if (typeof sendControl === 'function') sendControl('togglePause');
+      },
       () => { if (typeof sendControl === 'function') sendControl('skip'); },
       () => { if (typeof sendControl === 'function') sendControl('stop'); if (typeof closeFullPlayer === 'function') closeFullPlayer(); }
     ];
@@ -307,7 +313,10 @@ setInterval(async () => {
   const syncNow = (force) => {
     const v = document.getElementById('ttVideoPlayer');
     const st = window._roomState;
-    if (!v || v.paused || !v.duration || !isFinite(v.duration) || !st || typeof st.position !== 'number') return;
+    if (!v || !st) return;
+    if (st.paused || st.playing === false) { if (!v.paused) v.pause(); return; }
+    if (v.paused && v.src) v.play().catch(() => {});
+    if (!v.duration || !isFinite(v.duration) || typeof st.position !== 'number') return;
     const elapsed = st.paused ? 0 : (Date.now() - (window._roomStateAt || Date.now()));
     const target = Math.max(0, ((st.position + elapsed + offsetMs) / 1000) % v.duration);
     v.playbackRate = 1.0;
