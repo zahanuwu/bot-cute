@@ -99,19 +99,24 @@ document.addEventListener('pointerup', (e) => {
 
 
 
-let cachedGuildIcon = null;
-fetch('/api/guild-icon').then(r => r.json()).then(d => { if (d?.url) cachedGuildIcon = proxImg(d.url); }).catch(() => {});
 
+let cachedGuildIcon = null, iconFetched = false;
 setInterval(() => {
   try {
+    if (!iconFetched && currentChannelId) {
+      iconFetched = true;
+      fetch(`/api/guild-icon?channelId=${encodeURIComponent(currentChannelId)}`)
+        .then(r => r.json())
+        .then(d => { if (d?.url) cachedGuildIcon = proxImg(d.url); else iconFetched = false; })
+        .catch(() => { iconFetched = false; });
+    }
+
     const pImg = document.getElementById('profileAvatar');
     const pName = document.getElementById('profileName');
-    const chipImg = document.querySelector('.member-chip img');
-    const chipName = document.querySelector('.member-chip span');
-    const bestAv = (currentUser?.id !== 'guest' && currentUser?.avatar) ? proxImg(currentUser.avatar) : (chipImg?.src || '');
-    const bestName = (currentUser?.id !== 'guest' && currentUser?.name) ? currentUser.name : (chipName?.textContent?.trim() || '');
-    if (bestAv && pImg && !pImg.src.includes(bestAv)) pImg.src = bestAv;
-    if (bestName && pName && pName.textContent !== bestName) pName.textContent = bestName;
+    if (currentUser?.id && currentUser.id !== 'guest') {
+      if (currentUser.avatar && pImg && !pImg.src.includes(currentUser.avatar)) pImg.src = proxImg(currentUser.avatar);
+      if (currentUser.name && pName && pName.textContent !== currentUser.name) pName.textContent = currentUser.name;
+    }
 
     const curTitle = document.getElementById('miniTitle')?.textContent;
     if (cachedGuildIcon && (!curTitle || curTitle === 'Chưa phát nhạc')) {
