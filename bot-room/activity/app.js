@@ -263,131 +263,62 @@ setInterval(async () => {
   } catch (e) {}
 }, 800);
 
-
-
-
-// Bộ điều khiển đồng bộ tuyệt đối giữa #fullPlayer và server
-(function setupCleanFullPlayer() {
-  const triggerServerControl = (action) => {
-    try { if (typeof sendControl === 'function') sendControl(action); } catch (e) {}
-    try {
-      if (typeof socket !== 'undefined' && socket && typeof currentChannelId !== 'undefined' && currentChannelId) {
-        socket.emit('control', { channelId: currentChannelId, action });
-      }
-    } catch (e) {}
-    [150, 450, 900].forEach(ms => setTimeout(() => {
-      try { if (typeof syncRoom === 'function') syncRoom(); } catch (e) {}
-    }, ms));
-  };
-
-  const fpTimer = setInterval(() => {
-    const fp = document.getElementById('fullPlayer');
-    if (!fp) return;
-    fp.style.zIndex = '9999';
-    const vw = fp.querySelector('.video-wrap');
-    if (vw) vw.style.pointerEvents = 'none';
-
-    const rawBtns = Array.from(fp.querySelectorAll('button'));
-    if (rawBtns.length < 6) return;
-
-    const actions = [
-      () => { if (typeof closeFullPlayer === 'function') closeFullPlayer(); else fp.classList.remove('open', 'active'); },
-      (b) => { b.textContent = b.textContent === '🤍' ? '❤️' : '🤍'; triggerServerControl('toggleLike'); },
-      () => triggerServerControl('prev'),
-      () => {
-        // Bấm vào nút pause của màn hình chính nếu có để kích hoạt đúng luồng gốc của app
-        const homePause = document.querySelector('#homeTab button[onclick*="togglePause"], .mini-player button[onclick*="togglePause"], #btnPlayPause');
-        if (homePause) {
-          homePause.click();
-        } else {
-          triggerServerControl('togglePause');
-        }
-        [150, 450, 900].forEach(ms => setTimeout(() => {
-          try { if (typeof syncRoom === 'function') syncRoom(); } catch (e) {}
-        }, ms));
-      },
-      () => triggerServerControl('skip'),
-      () => {
-        triggerServerControl('stop');
-        if (typeof closeFullPlayer === 'function') closeFullPlayer();
-      }
-    ];
-
-    rawBtns.slice(0, 6).forEach((oldBtn, idx) => {
-      if (oldBtn.dataset.cleanFp === '2') return;
-      const btn = oldBtn.cloneNode(true);
-      btn.dataset.cleanFp = '2';
-      btn.removeAttribute('onclick');
-      btn.style.pointerEvents = 'auto';
-      btn.style.cursor = 'pointer';
-      btn.style.position = 'relative';
-      btn.style.zIndex = '10000';
-      let lastTap = 0;
-      const handler = (e) => {
-        const now = Date.now();
-        if (now - lastTap < 300) return;
-        lastTap = now;
-        if (e && e.cancelable) e.preventDefault();
-        e.stopPropagation();
-        actions[idx](btn);
-      };
-      btn.addEventListener('touchend', handler, { passive: false });
-      btn.addEventListener('click', handler);
-      oldBtn.parentNode.replaceChild(btn, oldBtn);
-    });
-    if (rawBtns.slice(0, 6).every(b => b.dataset.cleanFp === '2')) clearInterval(fpTimer);
-  }, 1000);
-})();
-
-setInterval(() => {
-  const v = document.getElementById('ttVideoPlayer');
-  const curEl = document.getElementById('fpCur') || document.querySelector('.time-cur');
-  if (!v || v.paused || !v.duration || !curEl) return;
-  const p = curEl.textContent.trim().split(':').map(Number);
-  if (p.length !== 2 || isNaN(p[0]) || isNaN(p[1])) return;
-  const target = ((p[0] * 60 + p[1] + 0.6) % v.duration);
-  v.playbackRate = 1.0;
-  if (Math.abs(target - v.currentTime) > 1.3) v.currentTime = target;
-}, 1500);
-
-setInterval(() => {
-  const v = document.getElementById('ttVideoPlayer');
-  const pb = document.getElementById('fpPauseBtn') || document.querySelector('#homeTab button[onclick*="togglePause"]');
-  if (!v || !pb) return;
-  const isPaused = pb.textContent.includes('▶');
-  if (isPaused && !v.paused) v.pause();
-  if (!isPaused && v.paused && v.src) v.play().catch(() => {});
-}, 400);
-
-setInterval(() => {
-  const v = document.getElementById('ttVideoPlayer');
-  const btns = document.querySelectorAll('#fullPlayer button');
-  const pb = btns.length >= 4 ? btns[3] : null;
-  if (!v || !pb) return;
-  const paused = pb.textContent.includes('▶');
-  if (paused && !v.paused) v.pause();
-  if (!paused && v.paused && v.src) v.play().catch(() => {});
-}, 300);
-
-(function(){
+(function cleanMasterSync() {
   const origFetch = window.fetch;
   window.fetch = async function(...args) {
     const res = await origFetch.apply(this, args);
     if (String(args[0]).includes('/api/state/')) {
-      res.clone().json().then(s => {
+      res.clone().json().then(st => {
         const v = document.getElementById('ttVideoPlayer');
-        const btns = document.querySelectorAll('#fullPlayer button');
-        if (btns.length >= 4) btns[3].textContent = s.paused ? '▶️' : '⏸️';
+        const fp = document.getElementById('fullPlayer');
+        if (fp) {
+          const vw = fp.querySelector('.video-wrap');
+          if (vw) vw.style.pointerEvents = 'none';
+          const btns = Array.from(fp.querySelectorAll('button'));
+          if (btns.length >= 6 && !fp.dataset.wiredClean) {
+            fp.dataset.wiredClean = '1';
+            const acts = [
+              () => { if (typeof closeFullPlayer === 'function') closeFullPlayer(); },
+              () => { if (typeof sendControl === 'function') sendControl('toggleLike'); },
+              () => { if (typeof sendControl === 'function') sendControl('prev'); },
+              () => { if (typeof sendControl === 'function') sendControl('togglePause'); },
+              () => { if (typeof sendControl === 'function') sendControl('skip'); },
+              () => { if (typeof sendControl === 'function') sendControl('stop'); if (typeof closeFullPlayer === 'function') closeFullPlayer(); }
+            ];
+            btns.slice(0, 6).forEach((oldB, i) => {
+              const nb = oldB.cloneNode(true);
+              nb.removeAttribute('onclick');
+              nb.style.pointerEvents = 'auto';
+              nb.style.zIndex = '9999';
+              let lock = 0;
+              const go = (e) => {
+                if (Date.now() - lock < 300) return;
+                lock = Date.now();
+                e.stopPropagation();
+                acts[i]();
+              };
+              nb.addEventListener('touchend', go, { passive: true });
+              nb.addEventListener('click', go);
+              oldB.parentNode.replaceChild(nb, oldB);
+            });
+          }
+          const newBtns = fp.querySelectorAll('button');
+          if (newBtns.length >= 4) newBtns[3].textContent = st.paused ? '▶️' : '⏸️';
+        }
         if (!v) return;
-        if (s.paused) { if (!v.paused) v.pause(); }
-        else {
-          if (v.paused && v.src) v.play().catch(()=>{});
-          if (typeof s.position === 'number' && v.duration) {
-            const t = ((s.position + 650) / 1000) % v.duration;
-            if (Math.abs(t - v.currentTime) > 1.2) v.currentTime = t;
+        if (st.paused) {
+          if (!v.paused) try { v.pause(); } catch (e) {}
+        } else {
+          if (v.paused && v.src) v.play().catch(() => {});
+          if (typeof st.position === 'number' && v.duration && isFinite(v.duration)) {
+            const target = ((st.position + 650) / 1000) % v.duration;
+            v.playbackRate = 1.0;
+            if (Math.abs(target - v.currentTime) > 1.2) {
+              try { v.currentTime = target; } catch (e) {}
+            }
           }
         }
-      }).catch(()=>{});
+      }).catch(() => {});
     }
     return res;
   };
