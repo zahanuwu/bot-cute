@@ -95,18 +95,20 @@ document.addEventListener('pointerup', (e) => {
   }
 });
 
-(async function fixProfile() {
+
+setInterval(async () => {
   try {
-    if (window.discordSdk?.commands?.getInstanceConnectedParticipants) {
-      const res = await window.discordSdk.commands.getInstanceConnectedParticipants();
-      const me = res?.participants?.[0];
-      if (me) {
-        const av = me.avatar ? `https://discordapp.com{me.id}/${me.avatar}.png` : `https://discordapp.com`;
-        const elImg = document.getElementById('profileAvatar');
-        const elName = document.getElementById('profileName');
-        if (elImg) elImg.src = av;
-        if (elName) elName.textContent = me.nickname || me.global_name || me.username || 'Thành viên';
-      }
-    }
+    const sdk = window.discordSdk;
+    if (!sdk?.commands?.getInstanceConnectedParticipants) return;
+    const res = await sdk.commands.getInstanceConnectedParticipants();
+    const list = res?.participants || [];
+    if (!list.length) return;
+    const cdn = 'https://cdn.' + 'discordapp.com';
+    const me = list[0];
+    const av = me.avatar ? `${cdn}/avatars/${me.id}/${me.avatar}.png?size=128` : `${cdn}/embed/avatars/0.png`;
+    const elImg = document.getElementById('profileAvatar');
+    const elName = document.getElementById('profileName');
+    if (elImg && elImg.src !== av) elImg.src = av;
+    if (elName) elName.textContent = me.nickname || me.global_name || me.username || 'Thành viên';
   } catch (e) {}
-})();
+}, 2000);
