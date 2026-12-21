@@ -49,39 +49,51 @@ function updateUI(s) {
   document.getElementById('likedCount').textContent = `${likes.length} bài`;
   renderTrackList('likedList', likes, false);
   const ytBox = document.getElementById('ytPlayer');
+  const wrap = document.querySelector('#fullPlayer .video-wrap') || (ytBox && ytBox.parentElement);
   let ttVid = document.getElementById('ttVideoPlayer');
-  const isTT = !!(cur && (cur.isTikTok || (cur.identifier && String(cur.identifier).startsWith('tt_')) || (cur.uri && /tiktok-file|tikwm|tiktokcdn/i.test(cur.uri))));
-  if (isTT && cur.uri) {
-    if (ytBox) ytBox.style.display = 'none';
+  const rawStr = `${cur?.uri || ''} ${cur?.identifier || ''} ${cur?.pluginInfo?.videoUrl || ''}`;
+  const mFile = rawStr.match(/(\/api\/tiktok-file\/tt_[a-zA-Z0-9_-]+\.mp4)/);
+  const isTT = !!(cur && (cur.isTikTok || mFile || /tiktok|tikwm/i.test(rawStr)));
+
+  if (isTT && cur) {
+    if (wrap) {
+      wrap.querySelectorAll('iframe, #ytPlayer').forEach(el => { el.style.display = 'none'; });
+    }
     if (ytPlayer?.pauseVideo) try { ytPlayer.pauseVideo(); } catch (e) {}
-    if (!ttVid && ytBox && ytBox.parentElement) {
+    if (!ttVid && wrap) {
       ttVid = document.createElement('video');
       ttVid.id = 'ttVideoPlayer';
       ttVid.setAttribute('playsinline', '');
       ttVid.setAttribute('webkit-playsinline', '');
-      ttVid.controls = false;
       ttVid.muted = true;
       ttVid.autoplay = true;
       ttVid.loop = true;
       ttVid.preload = 'auto';
-      ttVid.style.cssText = 'width:100%;height:100%;max-height:62vh;object-fit:contain;background:#000;border-radius:14px;';
-      ytBox.parentElement.appendChild(ttVid);
+      ttVid.style.cssText = 'position:relative;z-index:20;width:100%;height:100%;max-height:60vh;object-fit:contain;background:#000;border-radius:14px;display:block;';
+      wrap.appendChild(ttVid);
     }
     if (ttVid) {
+      ttVid.controls = false;
+      ttVid.removeAttribute('controls');
       ttVid.style.display = 'block';
-      const rawVid = String(cur.uri || (cur.pluginInfo && cur.pluginInfo.videoUrl) || '');
-      const mFile = rawVid.match(/(\/api\/tiktok-file\/tt_[a-zA-Z0-9_-]+\.mp4)/);
-      const streamSrc = mFile ? mFile[1] : (String(cur.identifier || '').startsWith('tt_') ? `/api/tiktok-file/${cur.identifier}.mp4` : `/api/tiktok-stream?url=${encodeURIComponent(rawVid)}`);
-      if (lastVideoId !== cur.identifier) {
-        lastVideoId = cur.identifier;
+      const streamSrc = mFile ? mFile[1] : `/api/tiktok-stream?url=${encodeURIComponent(cur.uri || '')}`;
+      if (lastVideoId !== streamSrc) {
+        lastVideoId = streamSrc;
         ttVid.src = streamSrc;
+        ttVid.load();
         ttVid.play().catch(() => {});
       }
     }
   } else {
     if (ttVid) { try { ttVid.pause(); } catch (e) {} ttVid.style.display = 'none'; }
-    if (ytBox) ytBox.style.display = 'block';
-    if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) { lastVideoId = cur.identifier; ytPlayer.loadVideoById(cur.identifier); ytPlayer.mute(); }
+    if (wrap) {
+      wrap.querySelectorAll('iframe, #ytPlayer').forEach(el => { el.style.display = 'block'; });
+    }
+    if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) {
+      lastVideoId = cur.identifier;
+      ytPlayer.loadVideoById(cur.identifier);
+      ytPlayer.mute();
+    }
   }
 }
 async function syncRoom() {
