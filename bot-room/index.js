@@ -1,10 +1,15 @@
+let lastTikTokDebug = '';
 async function resolveTikTokDirect(rawUrl) {
+  lastTikTokDebug = '';
   if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.includes('tiktok.com')) return null;
   let target = rawUrl.trim();
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
   try {
-    const r0 = await fetch(target, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const r0 = await fetch(target, { redirect: 'follow', headers: { 'User-Agent': ua } });
     if (r0 && r0.url && r0.url.includes('/video/')) target = r0.url.split('?')[0];
-  } catch (e) {}
+  } catch (e) {
+    lastTikTokDebug += `RedirectErr:${e.message}; `;
+  }
   try {
     const u = new URL('http://localhost');
     u.protocol = 'https:';
@@ -12,8 +17,21 @@ async function resolveTikTokDirect(rawUrl) {
     u.pathname = '/api/';
     u.searchParams.set('url', target);
     u.searchParams.set('hd', '1');
-    const r = await fetch(u.toString(), { headers: { 'User-Agent': 'Mozilla/5.0' } });
-    const j = await r.json();
+    const r = await fetch(u.toString(), {
+      method: 'POST',
+      headers: {
+        'User-Agent': ua,
+        'Accept': 'application/json, text/plain, */*',
+        'Referer': 'https://tikwm.com',
+        'Origin': 'https://tikwm.com'
+      }
+    });
+    const txt = await r.text();
+    let j = null;
+    try { j = JSON.parse(txt); } catch (pe) {
+      lastTikTokDebug += `TikWM_NonJSON(HTTP ${r.status}): ${txt.slice(0, 80)}; `;
+      return null;
+    }
     if (j && j.code === 0 && j.data && (j.data.hdplay || j.data.play)) {
       const videoDirect = j.data.hdplay || j.data.play;
       return {
@@ -25,9 +43,11 @@ async function resolveTikTokDirect(rawUrl) {
         duration: (j.data.duration || 15) * 1000,
         isTikTok: true
       };
+    } else {
+      lastTikTokDebug += `TikWM_Code:${j?.code} Msg:${j?.msg || 'empty'}; `;
     }
   } catch (e) {
-    console.error('TikTok resolve error:', e.message);
+    lastTikTokDebug += `TikWM_FetchErr:${e.message}; `;
   }
   return null;
 }
@@ -980,7 +1000,7 @@ flags: MessageFlags.IsComponentsV2
             const baseUrl = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'http://127.0.0.1:' + (process.env.PORT || 3000)).replace(/\/$/, '');
             const searchQ = ttMeta ? `${baseUrl}/api/tiktok-stream/video.mp4?url=${encodeURIComponent(ttMeta.uri)}` : item;
             const result = await audioPlayer.search({ query: searchQ }, interaction.user);
-            if (result && result.tracks && result.tracks.length > 0) {
+            if (!result || !result.tracks || !result.tracks.length) { lastTikTokDebug += `LavalinkLoadType:${result?.loadType || 'none'}; `; } if (result && result.tracks && result.tracks.length > 0) {
               if (ttMeta) {
                 const tr = result.tracks[0];
                 tr.info.title = ttMeta.title;
@@ -994,12 +1014,12 @@ flags: MessageFlags.IsComponentsV2
               break;
             }
           } catch (err) {
-            console.error('Search failed for ' + item + ':', err.message);
+            console.error('Search failed for ' + item + ':', err.message); lastTikTokDebug += `LavalinkErr:${err.message}; `;
           }
         }
 
         if (!foundTrack || !foundTrack.tracks || !foundTrack.tracks.length) {
-          return interaction.editReply('❌ Không tìm thấy bài hát phù hợp trên YouTube / SoundCloud!');
+          return interaction.editReply('❌ Không tìm thấy bài hát phù hợp!' + (lastTikTokDebug ? `\n⚠️ Chi tiết TikTok: \`${lastTikTokDebug}\`` : ''));
         }
 
         if (foundTrack.loadType === 'playlist') {
