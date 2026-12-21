@@ -14,8 +14,13 @@ function startWebServer(client) {
   const fs = require('fs');
   app.get(['/', '/index.html'], (req, res) => {
     let html = fs.readFileSync(path.join(__dirname, 'activity', 'index.html'), 'utf8');
-    html = html.split('< ').join('<').split('</ ').join('</').split(': root').join(':root').split('# ').join('#').split('. ').join('.');
-    html = html.split(' px').join('px').split(' rem').join('rem').split(' vh').join('vh').split(' deg').join('deg').split(' fr').join('fr').split("'pause'").join("'togglePause'").split("'like'").join("'toggleLike'");
+    html = html.split('< ').join('<').split('</ ').join('</').split("'pause'").join("'togglePause'").split("'like'").join("'toggleLike'");
+    const s1 = html.indexOf('<style>');
+    const s2 = html.indexOf('</style>');
+    if (s1 !== -1 && s2 !== -1) {
+      const cleanCss = html.slice(s1, s2).split(' ').join('').split('1pxsolid').join('1px solid').split('2pxsolid').join('2px solid');
+      html = html.slice(0, s1) + cleanCss + html.slice(s2);
+    }
     res.type('html').send(html);
   });
   app.get('/app.js', (req, res) => {
