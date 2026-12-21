@@ -14,12 +14,12 @@ function startWebServer(client) {
   const fs = require('fs');
   app.get(['/', '/index.html'], (req, res) => {
     let html = fs.readFileSync(path.join(__dirname, 'activity', 'index.html'), 'utf8');
-    html = html.replace(/<\s+/g, '<').replace(/<\/\s+/g, '</').replace(/#\s+/g, '#').replace(/\.\s+/g, '.').replace(/(\d)\s+(px|rem|vh|deg|fr)\b/g, '$1$2').replace(/sendControl\('pause'\)/g, "sendControl('togglePause')").replace("sendControl('like')", "sendControl('toggleLike')").replace(/src="\s*https:\/\/youtube\.com\s*"/, 'src="https://youtube.com"');
+    html = html.replace(/<\s+/g, '<').replace(/<\/\s+/g, '</').replace(/:\s+root/g, ':root').replace(/#\s+/g, '#').replace(/\.\s+/g, '.').replace(/(\d)\s+(px|rem|vh|deg|fr)/g, '$1$2').replace(/'pause'/g, "'togglePause'").replace(/'like'/g, "'toggleLike'").replace('https://youtube.com', 'https://youtube.com');
     res.type('html').send(html);
   });
   app.get('/app.js', (req, res) => {
     let js = fs.readFileSync(path.join(__dirname, 'activity', 'app.js'), 'utf8');
-    js = js.replace(/\.\s+(?=[a-zA-Z_$])/g, '.').replace(/!\s+/g, '!').replace(/https:\/\/discordapp\.com\{/g, 'https://discordapp.com{');
+    js = js.replace(/\.\s+/g, '.').replace(/!\s+/g, '!').replace('https://discordapp.com{', 'https://discordapp.com{');
     res.type('application/javascript').send(js);
   });
   app.use(express.static(path.join(__dirname, 'activity')));
