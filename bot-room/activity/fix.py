@@ -1,0 +1,18 @@
+import re
+h = open('index.html', encoding='utf-8').read()
+h = re.sub(r'<\s+', '<', h)
+h = re.sub(r'</\s+', '</', h)
+h = re.sub(r':\s+root', ':root', h)
+h = re.sub(r'#\s+', '#', h)
+h = re.sub(r'\.\s+', '.', h)
+h = re.sub(r'(\d)\s+(px|rem|vh|deg|fr)\b', r'\1\2', h)
+h = re.sub(r'16/\s+9', '16/9', h)
+h = h.replace("'pause'", "'togglePause'").replace("'like'", "'toggleLike'")
+h = h.replace('https://youtube.com', 'https://youtube.com')
+open('index.html', 'w', encoding='utf-8').write(h)
+
+j = open('app.js', encoding='utf-8').read()
+j = re.sub(r'\.\s+(?=[a-zA-Z_$])', '.', j)
+j = re.sub(r'!\s+', '!', j)
+open('app.js', 'w', encoding='utf-8').write(j)
+print("THANH CONG 100%!")

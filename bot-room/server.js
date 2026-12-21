@@ -11,16 +11,27 @@ function startWebServer(client) {
   const io = new Server(server, { cors: { origin: '*' } });
 
   app.use(express.json());
+    app.get('/api/config', (req, res) => res.json({ clientId: process.env.CLIENT_ID || '' }));
+  app.get('/api/sdk.js', (req, res) => {
+    try {
+      res.sendFile(require.resolve('@discord/embedded-app-sdk/output/index.umd.js'));
+    } catch (e) {
+      res.type('application/javascript').send('window.DiscordSDK=null;');
+    }
+  });
+  app.get('/api/img', async (req, res) => {
+    try {
+      const u = req.query.url;
+      if (!u || !u.startsWith('http')) return res.status(400).end();
+      const r = await fetch(u);
+      res.type(r.headers.get('content-type') || 'image/jpeg').send(Buffer.from(await r.arrayBuffer()));
+    } catch (e) { res.status(404).end(); }
+  });
   const fs = require('fs');
   app.get(['/', '/index.html'], (req, res) => {
     let html = fs.readFileSync(path.join(__dirname, 'activity', 'index.html'), 'utf8');
     html = html.split('< ').join('<').split('</ ').join('</').split("'pause'").join("'togglePause'").split("'like'").join("'toggleLike'");
-    const s1 = html.indexOf('<style>');
-    const s2 = html.indexOf('</style>');
-    if (s1 !== -1 && s2 !== -1) {
-      const cleanCss = html.slice(s1, s2).split(' ').join('').split('1pxsolid').join('1px solid').split('2pxsolid').join('2px solid');
-      html = html.slice(0, s1) + cleanCss + html.slice(s2);
-    }
+
     res.type('html').send(html);
   });
   app.get('/app.js', (req, res) => {

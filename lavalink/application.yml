@@ -1,7 +1,6 @@
 server:
-  port: ${PORT:2333}
+  port: 2333
   address: 0.0.0.0
-
 plugins:
   youtube:
     enabled: true
@@ -10,31 +9,19 @@ plugins:
     allowDirectPlaylistIds: true
     clients:
       - TV
-      - TVHTML5EMBEDDED
       - ANDROID_VR
-      - MWEB
       - WEB
+      - MWEB
     oauth:
       enabled: true
-  lavasrc:
-    providers:
-      - "ytmsearch:%QUERY%"
-      - "ytsearch:%QUERY%"
-      - "scsearch:%QUERY%"
-    sources:
-      spotify: true
-      youtube: true
-    spotify:
-      clientId: "${SPOTIFY_CLIENT_ID:empty}"
-      clientSecret: "${SPOTIFY_CLIENT_SECRET:empty}"
-
+      refreshToken: "1//0ekmI8AYtCvJrCgYIARAAGA4SSQF-L9Iru9QZeFgUfLdD3aqgxACK-Z4a5KoTZhrnXkTCHDTUcpkdVy8qm9gV98HpBvULMudXNzTLAxvhHU8aa1OU8LXEsc6edH0"
+      skipInitialization: true
+    remoteCipher:
+      url: "http://172.17.0.1:8001"
+      userAgent: "lavalink-vps"
 lavalink:
   plugins:
     - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
-      repository: "https://maven.lavalink.dev/releases"
-      snapshot: false
-    - dependency: "com.github.topi314.lavasrc:lavasrc-plugin:4.8.3"
-      repository: "https://maven.lavalink.dev/releases"
       snapshot: false
   server:
     password: "matkhau_lavalink_cua_ban"
@@ -46,5 +33,18 @@ lavalink:
       vimeo: true
       http: true
       local: false
+    bufferDurationMs: 400
+    frameBufferDurationMs: 5000
+    opusEncodingQuality: 10
+    resamplingQuality: HIGH
+    trackStuckThresholdMs: 10000
+    useSeekGhosting: true
+    youtubePlaylistLoadLimit: 6
+    playerUpdateInterval: 5
     youtubeSearchEnabled: true
     soundcloudSearchEnabled: true
+    gc-warnings: true
+logging:
+  level:
+    root: INFO
+    lavalink: INFO
