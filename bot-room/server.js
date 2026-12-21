@@ -11,7 +11,6 @@ function startWebServer(client) {
   const io = new Server(server, { cors: { origin: '*' } });
 
   app.use(express.json());
-    app.get('/api/guild-icon', async (req, res) => { try { const cid = req.query.channelId; const ch = cid ? (client.channels.cache.get(cid) || await client.channels.fetch(cid).catch(()=>null)) : null; const g = ch?.guild || client.guilds.cache.first(); res.json({ url: g?.iconURL({ extension: 'png', size: 256 }) || null }); } catch { res.json({ url: null }); } });
     app.get('/api/config', (req, res) => res.json({ clientId: process.env.CLIENT_ID || '' }));
   app.get('/api/sdk.js', (req, res) => {
     try {
