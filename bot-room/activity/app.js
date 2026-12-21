@@ -1,3 +1,4 @@
+let fpPauseLockUntil = 0;
 const socket = io();
 let currentChannelId = null;
 let currentUser = { id: 'guest', name: 'Thành viên', avatar: 'https://discordapp.com' };
@@ -283,11 +284,15 @@ setInterval(async () => {
       () => sendControl('prev'),
       (b) => {
         const tt = document.getElementById('ttVideoPlayer');
+        const nextPaused = tt ? !tt.paused : (b.textContent.includes('⏸'));
+        fpPauseLockUntil = Date.now() + 1200;
         if (tt) {
-          if (tt.paused) { tt.play().catch(() => {}); b.textContent = '⏸️'; }
-          else { tt.pause(); b.textContent = '▶️'; }
+          if (nextPaused) { try { tt.pause(); } catch (e) {} }
+          else { tt.play().catch(() => {}); }
         }
+        b.textContent = nextPaused ? '▶️' : '⏸️';
         sendControl('togglePause');
+        setTimeout(() => { if (typeof syncRoom === 'function') syncRoom(); }, 350);
       },
       () => sendControl('skip'),
       () => {
