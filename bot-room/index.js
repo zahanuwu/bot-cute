@@ -977,7 +977,8 @@ flags: MessageFlags.IsComponentsV2
         for (const item of candidates) {
           try {
             const ttMeta = await resolveTikTokDirect(item);
-            const searchQ = ttMeta ? ttMeta.uri : item;
+            const baseUrl = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'http://127.0.0.1:' + (process.env.PORT || 3000)).replace(/\/$/, '');
+            const searchQ = ttMeta ? `${baseUrl}/api/tiktok-stream/video.mp4?url=${encodeURIComponent(ttMeta.uri)}` : item;
             const result = await audioPlayer.search({ query: searchQ }, interaction.user);
             if (result && result.tracks && result.tracks.length > 0) {
               if (ttMeta) {

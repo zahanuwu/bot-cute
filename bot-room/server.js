@@ -173,7 +173,7 @@ function startWebServer(client) {
     return null;
   }
 
-  app.get('/api/tiktok-stream', async (req, res) => {
+  app.get(['/api/tiktok-stream', '/api/tiktok-stream/video.mp4'], async (req, res) => {
     try {
       const u = req.query.url;
       if (!u) return res.status(400).end();
