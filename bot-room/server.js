@@ -21,7 +21,7 @@ function startWebServer(client) {
   });
   app.post("/api/token", async (req, res) => {
     try {
-      const r = await fetch("https://https://discord.com", {
+      const r = await fetch("https://discord.com/api/oauth2/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({

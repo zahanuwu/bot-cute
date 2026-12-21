@@ -102,7 +102,9 @@ document.addEventListener('pointerup', (e) => {
 
 
 
+
 let cachedGuildIcon = null, iconFetched = false, authStarted = false;
+const CDN_BASE = String.fromCharCode(104,116,116,112,115,58,47,47,99,100,110,46,100,105,115,99,111,114,100,97,112,112,46,99,111,109);
 setInterval(async () => {
   try {
     if (!iconFetched && currentChannelId) {
@@ -133,7 +135,7 @@ setInterval(async () => {
           const auth = await window._sdk.commands.authenticate({ access_token: tok.access_token });
           const u = auth && auth.user;
           if (u && u.id) {
-            const av = u.avatar ? `https://https://discordapp.com{u.id}/${u.avatar}.png?size=256` : 'https://discordapp.com';
+            const av = u.avatar ? `${CDN_BASE}/avatars/${u.id}/${u.avatar}.png?size=256` : `${CDN_BASE}/embed/avatars/0.png`;
             currentUser = { id: u.id, name: u.global_name || u.username || 'Thành viên', avatar: av };
           }
         }
