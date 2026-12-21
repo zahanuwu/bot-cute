@@ -264,76 +264,9 @@ setInterval(async () => {
 
 
 
-// Kích hoạt chuẩn 6 nút điều khiển trong #fullPlayer (tránh đụng sự kiện pointerup toàn cục)
-(function initFullPlayerControls() {
-  const map = [
-    { sel: '#fullPlayer button:nth-of-type(1)', act: () => closeFullPlayer() },
-    { sel: '#fullPlayer > div:first-child button:last-child', act: (b) => { b.textContent = b.textContent === '🤍' ? '❤️' : '🤍'; sendControl('toggleLike'); } },
-    { sel: '#fullPlayer .controls-row button:nth-child(1)', act: () => sendControl('prev') },
-    { sel: '#fullPlayer .controls-row button:nth-child(2)', act: (b) => {
-        sendControl('togglePause');
-        const tt = document.getElementById('ttVideoPlayer');
-        if (tt) { if (tt.paused) tt.play().catch(() => {}); else tt.pause(); }
-        b.textContent = b.textContent.includes('⏸') ? '▶️' : '⏸️';
-      }
-    },
-    { sel: '#fullPlayer .controls-row button:nth-child(3)', act: () => sendControl('skip') },
-    { sel: '#fullPlayer .controls-row button:nth-child(4)', act: () => { sendControl('stop'); closeFullPlayer(); } }
-  ];
 
-  setInterval(() => {
-    const fp = document.getElementById('fullPlayer');
-    if (!fp) return;
-    fp.style.zIndex = '9999';
-    const vw = fp.querySelector('.video-wrap');
-    if (vw) { vw.style.position = 'relative'; vw.style.zIndex = '1'; }
-    const cr = fp.querySelector('.controls-row');
-    if (cr) { cr.style.position = 'relative'; cr.style.zIndex = '100'; }
-
-    map.forEach(({ sel, act }) => {
-      const btn = document.querySelector(sel);
-      if (!btn || btn.dataset.wired === '1') return;
-      btn.dataset.wired = '1';
-      btn.removeAttribute('onclick');
-      btn.style.pointerEvents = 'auto';
-      btn.style.cursor = 'pointer';
-      let lock = 0;
-      const fire = (e) => {
-        const t = Date.now();
-        if (t - lock < 300) return;
-        lock = t;
-        e.stopPropagation();
-        act(btn);
-      };
-      btn.addEventListener('pointerup', fire);
-      btn.addEventListener('click', fire);
-    });
-  }, 500);
-})();
-
-// Gắn sự kiện trực tiếp và dứt điểm cho 6 nút trong #fullPlayer
-(function wireFullPlayerButtonsOnce() {
-  const bindBtn = (btn, fn) => {
-    if (!btn || btn.dataset.fpOk === '1') return;
-    btn.dataset.fpOk = '1';
-    btn.removeAttribute('onclick');
-    btn.style.pointerEvents = 'auto';
-    btn.style.cursor = 'pointer';
-    btn.style.position = 'relative';
-    btn.style.zIndex = '9999';
-    let last = 0;
-    const go = (e) => {
-      const now = Date.now();
-      if (now - last < 300) return;
-      last = now;
-      if (e && e.cancelable) e.preventDefault();
-      e.stopPropagation();
-      fn(btn);
-    };
-    btn.addEventListener('touchend', go, { passive: false });
-    btn.addEventListener('click', go);
-  };
-
+// Bộ điều khiển sạch 100% cho 6 nút trong #fullPlayer & đồng bộ nhạc/video
+(function setupCleanFullPlayer() {
   setInterval(() => {
     const fp = document.getElementById('fullPlayer');
     if (!fp) return;
@@ -341,19 +274,51 @@ setInterval(async () => {
     const vw = fp.querySelector('.video-wrap');
     if (vw) vw.style.pointerEvents = 'none';
 
-    const btns = Array.from(fp.querySelectorAll('button'));
-    if (btns.length >= 6) {
-      bindBtn(btns[0], () => closeFullPlayer());
-      bindBtn(btns[1], (b) => { b.textContent = b.textContent === '🤍' ? '❤️' : '🤍'; sendControl('toggleLike'); });
-      bindBtn(btns[2], () => sendControl('prev'));
-      bindBtn(btns[3], (b) => {
-        sendControl('togglePause');
+    const rawBtns = Array.from(fp.querySelectorAll('button'));
+    if (rawBtns.length < 6) return;
+
+    const actions = [
+      () => { if (typeof closeFullPlayer === 'function') closeFullPlayer(); else fp.classList.remove('open', 'active'); },
+      (b) => { b.textContent = b.textContent === '🤍' ? '❤️' : '🤍'; sendControl('toggleLike'); },
+      () => sendControl('prev'),
+      (b) => {
         const tt = document.getElementById('ttVideoPlayer');
-        if (tt) { if (tt.paused) tt.play().catch(() => {}); else tt.pause(); }
-        b.textContent = b.textContent.includes('⏸') ? '▶️' : '⏸️';
-      });
-      bindBtn(btns[4], () => sendControl('skip'));
-      bindBtn(btns[5], () => { sendControl('stop'); closeFullPlayer(); });
-    }
-  }, 400);
+        if (tt) {
+          if (tt.paused) { tt.play().catch(() => {}); b.textContent = '⏸️'; }
+          else { tt.pause(); b.textContent = '▶️'; }
+        }
+        sendControl('togglePause');
+      },
+      () => sendControl('skip'),
+      () => {
+        const tt = document.getElementById('ttVideoPlayer');
+        if (tt) { try { tt.pause(); } catch (e) {} }
+        sendControl('stop');
+        if (typeof closeFullPlayer === 'function') closeFullPlayer();
+      }
+    ];
+
+    rawBtns.slice(0, 6).forEach((oldBtn, idx) => {
+      if (oldBtn.dataset.cleanFp === '1') return;
+      const btn = oldBtn.cloneNode(true);
+      btn.dataset.cleanFp = '1';
+      btn.removeAttribute('onclick');
+      btn.style.pointerEvents = 'auto';
+      btn.style.cursor = 'pointer';
+      btn.style.position = 'relative';
+      btn.style.zIndex = '10000';
+      let lastTap = 0;
+      const handler = (e) => {
+        const now = Date.now();
+        if (now - lastTap < 300) return;
+        lastTap = now;
+        if (e && e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        actions[idx](btn);
+      };
+      btn.addEventListener('touchend', handler, { passive: false });
+      btn.addEventListener('click', handler);
+      oldBtn.parentNode.replaceChild(btn, oldBtn);
+    });
+  }, 500);
 })();
