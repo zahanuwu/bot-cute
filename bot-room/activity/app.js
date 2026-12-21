@@ -9,21 +9,106 @@ function proxImg(u) {
 }
 function switchTab(tab) {
   document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
-  
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + tab)?.classList.add('active');
+  document.querySelector(`.nav-btn[data-tab="${tab}"]`)?.classList.add('active');
+}
+function openFullPlayer() { document.getElementById('fullPlayer')?.classList.add('open'); }
+function closeFullPlayer() { document.getElementById('fullPlayer')?.classList.remove('open'); }
+function renderTrackList(boxId, list, isSearch) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  if (!list || !list.length) { box.innerHTML = `<div class="empty-note">${isSearch ? 'Không tìm thấy bài phù hợp' : 'Danh sách trống'}</div>`; return; }
+  box.innerHTML = list.map((t, i) => `
+    <div class="track-item">
+      <img src="${proxImg(t.artworkUrl || t.thumbnail)}" />
+      <div class="track-meta"><div class="track-title">${t.title || 'Không rõ'}</div><div class="track-author">${t.author || 'YouTube'}</div></div>
+      ${isSearch ? `<button class="btn-icon btn-accent" onclick='playTrack(${JSON.stringify(t.uri || t.title)})'>+</button>` : `<button class="btn-icon" onclick="sendControl('remove', { index: ${i} })">✕</button>`}
+    </div>`).join('');
+}
+function updateUI(s) {
+  if (!s) return;
+  const st = JSON.stringify(s); if (st === lastStateStr) return; lastStateStr = st;
+  const members = s.listeners || [];
+  document.getElementById('roomCountText').textContent = `${members.length} thành viên`;
+  document.getElementById('listenerBadge').textContent = `${members.length} listening`;
+  document.getElementById('membersRow').innerHTML = members.map(m => `<div class="member-chip"><img src="${m.avatar || 'https://discordapp.com'}" /><span>${m.name || 'User'}</span></div>`).join('');
+  const cur = s.current;
+  const cover = proxImg(cur?.artworkUrl || cur?.thumbnail);
+  ['heroCover', 'miniCover'].forEach(id => { const el = document.getElementById(id); if (el) el.src = cover; });
+  document.getElementById('heroTitle').textContent = cur ? cur.title : 'Chưa có bài hát nào';
+  document.getElementById('heroSub').textContent = cur ? (cur.author || 'Đang phát trong phòng') : 'Chọn tab Search để tìm nhạc hoặc dán link YouTube';
+  document.getElementById('miniTitle').textContent = cur ? cur.title : 'Chưa phát nhạc';
+  document.getElementById('miniAuthor').textContent = cur ? (cur.author || 'Đang phát') : 'Bấm Search để chọn bài';
+  document.getElementById('fpTitle').textContent = cur ? cur.title : 'Chưa có bài hát';
+  document.getElementById('fpAuthor').textContent = cur ? (cur.author || '—') : '—';
+  const q = s.upNext || [];
+  document.getElementById('queueCountText').textContent = `${q.length} bài`;
+  renderTrackList('homeQueueList', q.slice(0, 5), false); renderTrackList('queueList', q, false);
+  const likes = s.playlists?.likedSongs || [];
+  document.getElementById('likedCount').textContent = `${likes.length} bài`;
+  renderTrackList('likedList', likes, false);
+  if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) { lastVideoId = cur.identifier; ytPlayer.loadVideoById(cur.identifier); ytPlayer.mute(); }
+}
+async function syncRoom() {
+  if (!currentChannelId) return;
+  try { const r = await fetch(`/api/state/${encodeURIComponent(currentChannelId)}?userId=${encodeURIComponent(currentUser.id)}`); if (r.ok) updateUI(await r.json()); } catch (e) {}
+}
+async function doSearch() {
+  const q = document.getElementById('searchInput')?.value.trim(); if (!q) return;
+  document.getElementById('searchResults').innerHTML = '<div class="empty-note">Đang tìm kiếm...</div>';
+  try { const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`); const d = await r.json(); renderTrackList('searchResults', d.tracks || [], true); } catch (e) {}
+}
+function quickPlay(q) { playTrack(q); } function playPreset(q) { playTrack(q); }
+async function playTrack(uri) { await sendControl('playTrack', { uri }); switchTab('home'); }
+async function sendControl(action, payload = {}) {
+  await fetch('/api/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channelId: currentChannelId, userId: currentUser.id, action, payload }) });
+  setTimeout(syncRoom, 400);
+}
+window.onYouTubeIframeAPIReady = () => { ytPlayer = new YT.Player('ytPlayer', { height: '100%', width: '100%', playerVars: { autoplay: 1, controls: 1, playsinline: 1, mute: 1 } }); };
+socket.on('refreshState', syncRoom);
+socket.on('syncPlayer', (t) => { lastStateStr = ''; updateUI({ current: t }); });
+(async () => {
+  const p = new URLSearchParams(window.location.search);
+  currentChannelId = p.get('channel_id') || p.get('channelId');
+  try {
+    const cfg = await (await fetch('/api/config')).json();
+    const SDKClass = window.DiscordSDK?.DiscordSDK || window.DiscordSDK;
+    if (cfg.clientId && SDKClass) {
+      const sdk = new SDKClass(cfg.clientId);
+      await sdk.ready();
+      if (sdk.channelId) currentChannelId = sdk.channelId;
+    }
+  } catch (e) { console.error(e); }
+  if (currentChannelId) { socket.emit('joinRoom', currentChannelId); await syncRoom(); }
+  setInterval(syncRoom, 3000);
+})();
+
+
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('pointerup', () => switchTab(btn.dataset.tab));
+});
+document.addEventListener('pointerup', (e) => {
+  const el = e.target.closest('[onclick]');
+  if (el && el.getAttribute('onclick')) {
+    try { new Function(el.getAttribute('onclick')).call(el); } catch (err) {}
+  }
+});
+
+
+
 setInterval(() => {
   try {
-    const roomImg = document.querySelector('#roomMembers img, #participants img, .member-item img, .avatar-item img');
-    const roomName = document.querySelector('#roomMembers span, #participants span, .member-item span, .avatar-item span');
+    const rImg = document.querySelector('#roomMembers img, #participants img, .member-item img, .avatar-item img');
+    const rName = document.querySelector('#roomMembers span, #participants span, .member-item span, .avatar-item span');
     const pImg = document.getElementById('profileAvatar');
     const pName = document.getElementById('profileName');
-    if (roomImg?.src && pImg && pImg.src !== roomImg.src) pImg.src = roomImg.src;
-    if (roomName?.textContent && pName && pName.textContent !== roomName.textContent.trim()) pName.textContent = roomName.textContent.trim();
-
-    const isPlaying = document.getElementById('miniTitle')?.textContent && document.getElementById('miniTitle').textContent !== 'Chưa phát nhạc';
+    if (rImg?.src && pImg && pImg.src !== rImg.src) pImg.src = rImg.src;
+    if (rName?.textContent && pName && pName.textContent !== rName.textContent.trim()) pName.textContent = rName.textContent.trim();
     document.querySelectorAll('#miniPlayBtn, #fpPlayBtn, .mini-play').forEach(btn => {
       if (btn && btn.dataset.manual !== '1') {
-        btn.addEventListener('click', () => {
-          btn.dataset.manual = '1';
+        btn.dataset.manual = '1';
+        btn.addEventListener('pointerup', () => {
           btn.textContent = btn.textContent.includes('⏸') ? '▶️' : '⏸️';
         });
       }
