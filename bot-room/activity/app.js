@@ -301,3 +301,36 @@ setInterval(async () => {
   document.addEventListener('click', wireOnce, true);
   setTimeout(wireOnce, 800);
 })();
+
+(function addLipSyncTuner() {
+  let offsetMs = Number(localStorage.getItem('ttLipSyncOffset') || -450);
+  const applySync = () => {
+    const v = document.getElementById('ttVideoPlayer');
+    const curEl = document.getElementById('fpCur') || document.querySelector('.time-cur');
+    if (!v || v.paused || !v.duration || !curEl) return;
+    const parts = curEl.textContent.trim().split(':').map(Number);
+    if (parts.length !== 2 || isNaN(parts[0]) || isNaN(parts[1])) return;
+    const baseSec = parts[0] * 60 + parts[1];
+    const target = Math.max(0, (baseSec + offsetMs / 1000) % v.duration);
+    v.playbackRate = 1.0;
+    if (Math.abs(target - v.currentTime) > 0.35) {
+      try { v.currentTime = target; } catch (e) {}
+    }
+  };
+  setInterval(applySync, 1000);
+
+  setTimeout(() => {
+    const authorEl = document.getElementById('fpAuthor');
+    if (!authorEl || document.getElementById('syncTunerBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'syncTunerBar';
+    bar.style.cssText = 'margin-top:8px;display:flex;justify-content:center;align-items:center;gap:10px;font-size:12px;color:#aaa;';
+    const render = () => {
+      bar.innerHTML = `<button id="syncMinus" style="background:rgba(255,255,255,0.12);border:none;color:#fff;padding:4px 10px;border-radius:8px;">-0.2s</button><span>Khớp nhịp: <b>${(offsetMs/1000).toFixed(1)}s</b></span><button id="syncPlus" style="background:rgba(255,255,255,0.12);border:none;color:#fff;padding:4px 10px;border-radius:8px;">+0.2s</button>`;
+      bar.querySelector('#syncMinus').onclick = (e) => { e.stopPropagation(); offsetMs -= 200; localStorage.setItem('ttLipSyncOffset', offsetMs); render(); applySync(); };
+      bar.querySelector('#syncPlus').onclick = (e) => { e.stopPropagation(); offsetMs += 200; localStorage.setItem('ttLipSyncOffset', offsetMs); render(); applySync(); };
+    };
+    render();
+    authorEl.parentNode.appendChild(bar);
+  }, 1000);
+})();
