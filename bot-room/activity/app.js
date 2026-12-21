@@ -310,3 +310,50 @@ setInterval(async () => {
     });
   }, 500);
 })();
+
+// Gắn sự kiện trực tiếp và dứt điểm cho 6 nút trong #fullPlayer
+(function wireFullPlayerButtonsOnce() {
+  const bindBtn = (btn, fn) => {
+    if (!btn || btn.dataset.fpOk === '1') return;
+    btn.dataset.fpOk = '1';
+    btn.removeAttribute('onclick');
+    btn.style.pointerEvents = 'auto';
+    btn.style.cursor = 'pointer';
+    btn.style.position = 'relative';
+    btn.style.zIndex = '9999';
+    let last = 0;
+    const go = (e) => {
+      const now = Date.now();
+      if (now - last < 300) return;
+      last = now;
+      if (e && e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      fn(btn);
+    };
+    btn.addEventListener('touchend', go, { passive: false });
+    btn.addEventListener('click', go);
+  };
+
+  setInterval(() => {
+    const fp = document.getElementById('fullPlayer');
+    if (!fp) return;
+    fp.style.zIndex = '9999';
+    const vw = fp.querySelector('.video-wrap');
+    if (vw) vw.style.pointerEvents = 'none';
+
+    const btns = Array.from(fp.querySelectorAll('button'));
+    if (btns.length >= 6) {
+      bindBtn(btns[0], () => closeFullPlayer());
+      bindBtn(btns[1], (b) => { b.textContent = b.textContent === '🤍' ? '❤️' : '🤍'; sendControl('toggleLike'); });
+      bindBtn(btns[2], () => sendControl('prev'));
+      bindBtn(btns[3], (b) => {
+        sendControl('togglePause');
+        const tt = document.getElementById('ttVideoPlayer');
+        if (tt) { if (tt.paused) tt.play().catch(() => {}); else tt.pause(); }
+        b.textContent = b.textContent.includes('⏸') ? '▶️' : '⏸️';
+      });
+      bindBtn(btns[4], () => sendControl('skip'));
+      bindBtn(btns[5], () => { sendControl('stop'); closeFullPlayer(); });
+    }
+  }, 400);
+})();
