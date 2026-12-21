@@ -1,3 +1,31 @@
+async function resolveTikTokDirect(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.includes('tiktok.com')) return null;
+  let target = rawUrl.trim();
+  try {
+    const r0 = await fetch(target, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (r0 && r0.url && r0.url.includes('/video/')) target = r0.url.split('?')[0];
+  } catch (e) {}
+  try {
+    const api = new URL('https://tikwm.com');
+    api.searchParams.set('url', target);
+    api.searchParams.set('hd', '1');
+    const r = await fetch(api.toString());
+    const j = await r.json();
+    if (j && j.code === 0 && j.data && (j.data.hdplay || j.data.play)) {
+      return {
+        title: (j.data.title || 'Video TikTok').slice(0, 100),
+        author: (j.data.author && (j.data.author.nickname || j.data.author.unique_id)) || 'TikTok',
+        uri: j.data.hdplay || j.data.play,
+        identifier: 'tt_' + (j.data.id || Date.now()),
+        artworkUrl: j.data.cover || j.data.origin_cover || '',
+        duration: (j.data.duration || 15) * 1000,
+        isTikTok: true
+      };
+    }
+  } catch (e) {}
+  return null;
+}
+
 require('dotenv').config();
 const {
   Client,
@@ -942,8 +970,19 @@ flags: MessageFlags.IsComponentsV2
 
         for (const item of candidates) {
           try {
-            const result = await audioPlayer.search({ query: item }, interaction.user);
+            const ttMeta = await resolveTikTokDirect(item);
+            const searchQ = ttMeta ? ttMeta.uri : item;
+            const result = await audioPlayer.search({ query: searchQ }, interaction.user);
             if (result && result.tracks && result.tracks.length > 0) {
+              if (ttMeta) {
+                const tr = result.tracks[0];
+                tr.info.title = ttMeta.title;
+                tr.info.author = ttMeta.author;
+                tr.info.artworkUrl = ttMeta.artworkUrl;
+                tr.info.identifier = ttMeta.identifier;
+                tr.info.uri = ttMeta.uri;
+                tr.pluginInfo = { ...(tr.pluginInfo || {}), isTikTok: true, videoUrl: ttMeta.uri };
+              }
               foundTrack = result;
               break;
             }
