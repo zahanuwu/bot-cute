@@ -24,7 +24,7 @@ async function resolveTikTokDirect(rawUrl) {
   try {
     const bin = await ensureYtDlp();
     const tmpTpl = path.join('/tmp', 'tt_%(id)s.%(ext)s');
-    const fmt = 'best[vcodec^=avc][ext=mp4]/best[ext=mp4]/best';
+    const fmt = 'best[vcodec^=avc][height<=720][ext=mp4]/best[vcodec^=avc][ext=mp4]/best[ext=mp4]/best';
     const stdout = await new Promise((resolve, reject) => {
       execFile(bin, ['--no-warnings', '--no-playlist', '-f', fmt, '--merge-output-format', 'mp4', '--print-json', '-o', tmpTpl, rawUrl.trim()], { timeout: 35000, maxBuffer: 15 * 1024 * 1024 }, (err, out, stderr) => {
         if (err) return reject(new Error((stderr || err.message || '').slice(0, 140)));
