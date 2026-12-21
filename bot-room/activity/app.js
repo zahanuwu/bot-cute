@@ -101,37 +101,53 @@ document.addEventListener('pointerup', (e) => {
 
 
 
-let cachedGuildIcon = null, iconFetched = false, selfResolved = false;
+
+let cachedGuildIcon = null, iconFetched = false, authStarted = false;
 setInterval(async () => {
   try {
     if (!iconFetched && currentChannelId) {
       iconFetched = true;
       fetch(`/api/guild-icon?channelId=${encodeURIComponent(currentChannelId)}`)
         .then(r => r.json())
-        .then(d => { if (d?.url) cachedGuildIcon = proxImg(d.url); else iconFetched = false; })
+        .then(d => { if (d && d.url) cachedGuildIcon = proxImg(d.url); else iconFetched = false; })
         .catch(() => { iconFetched = false; });
     }
 
-    if (!selfResolved && window._sdk?.commands?.getInstanceConnectedParticipants) {
+    if (!authStarted && window._sdk && window._sdk.commands) {
+      authStarted = true;
       try {
-        const pRes = await window._sdk.commands.getInstanceConnectedParticipants();
-        const me = pRes?.participants?.[0];
-        if (me?.id) {
-          selfResolved = true;
-          const av = me.avatar ? `https://discordapp.com{me.id}/${me.avatar}.png?size=256` : 'https://discordapp.com';
-          currentUser = { id: me.id, name: me.global_name || me.username || 'Thành viên', avatar: av };
+        const cfg = await (await fetch('/api/config')).json();
+        const { code } = await window._sdk.commands.authorize({
+          client_id: cfg.clientId,
+          response_type: 'code',
+          state: '',
+          prompt: 'none',
+          scope: ['identify']
+        });
+        const tok = await (await fetch('/api/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code })
+        })).json();
+        if (tok && tok.access_token) {
+          const auth = await window._sdk.commands.authenticate({ access_token: tok.access_token });
+          const u = auth && auth.user;
+          if (u && u.id) {
+            const av = u.avatar ? `https://discordapp.com{u.id}/${u.avatar}.png?size=256` : 'https://discordapp.com';
+            currentUser = { id: u.id, name: u.global_name || u.username || 'Thành viên', avatar: av };
+          }
         }
       } catch (e) {}
     }
 
     const pImg = document.getElementById('profileAvatar');
     const pName = document.getElementById('profileName');
-    if (currentUser?.id && currentUser.id !== 'guest') {
+    if (currentUser && currentUser.id !== 'guest') {
       if (currentUser.avatar && pImg && !pImg.src.includes(currentUser.avatar)) pImg.src = proxImg(currentUser.avatar);
       if (currentUser.name && pName && pName.textContent !== currentUser.name) pName.textContent = currentUser.name;
     }
 
-    const curTitle = document.getElementById('miniTitle')?.textContent;
+    const curTitle = document.getElementById('miniTitle') ? document.getElementById('miniTitle').textContent : '';
     if (cachedGuildIcon && (!curTitle || curTitle === 'Chưa phát nhạc')) {
       ['heroCover', 'miniCover'].forEach(id => {
         const el = document.getElementById(id);

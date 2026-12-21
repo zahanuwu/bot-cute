@@ -11,7 +11,30 @@ function startWebServer(client) {
   const io = new Server(server, { cors: { origin: '*' } });
 
   app.use(express.json());
-    app.get('/api/config', (req, res) => res.json({ clientId: process.env.CLIENT_ID || '' }));
+      app.get('/api/guild-icon', async (req, res) => {
+    try {
+      const cid = req.query.channelId;
+      const ch = cid ? (client.channels.cache.get(cid) || await client.channels.fetch(cid).catch(() => null)) : null;
+      const g = (ch && ch.guild) || client.guilds.cache.first();
+      res.json({ url: g ? g.iconURL({ extension: 'png', size: 256 }) : null });
+    } catch (e) { res.json({ url: null }); }
+  });
+  app.post('/api/token', async (req, res) => {
+    try {
+      const r = await fetch('https://discord.com, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: process.env.CLIENT_ID || '',
+          client_secret: process.env.CLIENT_SECRET || '',
+          grant_type: 'authorization_code',
+          code: req.body.code || ''
+        })
+      });
+      res.json(await r.json());
+    } catch (e) { res.status(500).json({}); }
+  });
+  app.get('/api/config', (req, res) => res.json({ clientId: process.env.CLIENT_ID || '' }));
   app.get('/api/sdk.js', (req, res) => {
     try {
       res.sendFile(require.resolve('@discord/embedded-app-sdk/output/index.umd.js'));
