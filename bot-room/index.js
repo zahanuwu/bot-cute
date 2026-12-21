@@ -7,6 +7,7 @@ async function resolveTikTokDirect(rawUrl) {
   } catch (e) {}
   try {
     const api = new URL('https://tikwm.com');
+    api.pathname = '/api/';
     api.searchParams.set('url', target);
     api.searchParams.set('hd', '1');
     const r = await fetch(api.toString());
