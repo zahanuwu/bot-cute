@@ -156,7 +156,7 @@ function startWebServer(client) {
       if (Date.now() - c.ts < 1800000) return c.data;
     }
     try {
-      const r = await fetch(`https://tikwm.com{encodeURIComponent(rawUrl)}&hd=1`);
+      const r = await fetch(['https:/', 'www.tikwm.com', 'api', '?url='].join('/') + encodeURIComponent(rawUrl) + '&hd=1');
       const j = await r.json();
       if (j && j.code === 0 && j.data && (j.data.hdplay || j.data.play)) {
         const d = {
