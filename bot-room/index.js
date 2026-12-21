@@ -854,7 +854,7 @@ return interaction.reply({ content: '⏮️ Đã quay lại bài trước!', eph
 if (interaction.customId === 'music_vol_down' || interaction.customId === 'music_vol_up') {
   const step = interaction.customId === 'music_vol_up' ? 20 : -20;
   const nextVol = Math.min(200, Math.max(10, (player.volume || 150) + step));
-  await player.setVolume(nextVol); const g=Math.max(-0.25,Math.min(0.25,(nextVol-100)/400)); if(player.filterManager?.setEQ) await player.filterManager.setEQ(Array.from({length:15},(_,band)=>({band,gain:g}))).catch(()=>{});
+  await player.setVolume(nextVol); const g=Math.max(-0.25,Math.min(0.25,(nextVol-100)/400)); 
   return interaction.update(buildModernPlayerV2(player));
 }
 if (interaction.customId === 'music_loop') {
@@ -907,7 +907,7 @@ flags: MessageFlags.IsComponentsV2
 
         const hasHttp = rawInput.startsWith('http://') || rawInput.startsWith('https://');
         const cleanUrl = hasHttp ? rawInput.split('&')[0].split('?si=')[0] : rawInput;
-        if(hasHttp && /spotify\.(com|link)/i.test(cleanUrl)){const sp=await require("./spotify")(cleanUrl);if(sp.length){const r1=await audioPlayer.search({query:"ytsearch:"+sp[0]},interaction.user).catch(()=>null);if(r1?.tracks?.[0]){await audioPlayer.queue.add(r1.tracks[0]);if(!audioPlayer.playing&&!audioPlayer.paused)await audioPlayer.play();(async()=>{for(const t of sp.slice(1)){const r=await audioPlayer.search({query:"ytsearch:"+t},interaction.user).catch(()=>null);if(r?.tracks?.[0])await audioPlayer.queue.add(r.tracks[0]);}})();return interaction.editReply(sp.length>1?"✅ Đang phát bài 1 và tự động nạp ngầm "+(sp.length-1)+" bài còn lại từ Spotify!":"✅ Đã thêm: **"+r1.tracks[0].info.title+"**");}}} let foundTrack = null;
+        if(hasHttp && /spotify\.(com|link)/i.test(cleanUrl)){const sp=await require("./spotify")(cleanUrl);if(sp.length){const r1=await audioPlayer.search({query:"ytsearch:"+sp[0]},interaction.user).catch(()=>null);if(r1?.tracks?.[0]){await audioPlayer.queue.add(r1.tracks[0]);if(!audioPlayer.playing&&!audioPlayer.paused)await audioPlayer.play();(async()=>{for(const t of sp.slice(1)){await new Promise(z=>setTimeout(z,800));const r=await audioPlayer.search({query:"ytsearch:"+t},interaction.user).catch(()=>null);if(r?.tracks?.[0])await audioPlayer.queue.add(r.tracks[0]);}})();return interaction.editReply(sp.length>1?"✅ Đang phát bài 1 và tự động nạp ngầm "+(sp.length-1)+" bài còn lại từ Spotify!":"✅ Đã thêm: **"+r1.tracks[0].info.title+"**");}}} let foundTrack = null;
         const candidates = hasHttp
           ? (/spotify\.(com|link)/i.test(cleanUrl) ? ["ytsearch:" + (((await (await fetch(cleanUrl)).text().catch(()=>"")).match(/<title>([^<]+)<\/title>/i)?.[1] || "").replace(/\s*[|-]\s*Spotify.*/i,"").trim() || cleanUrl)] : [cleanUrl])
           : ['ytmsearch:' + cleanUrl, 'ytsearch:' + cleanUrl, 'scsearch:' + cleanUrl];

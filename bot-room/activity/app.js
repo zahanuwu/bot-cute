@@ -94,3 +94,19 @@ document.addEventListener('pointerup', (e) => {
     try { new Function(el.getAttribute('onclick')).call(el); } catch (err) {}
   }
 });
+
+(async function fixProfile() {
+  try {
+    if (window.discordSdk?.commands?.getInstanceConnectedParticipants) {
+      const res = await window.discordSdk.commands.getInstanceConnectedParticipants();
+      const me = res?.participants?.[0];
+      if (me) {
+        const av = me.avatar ? `https://discordapp.com{me.id}/${me.avatar}.png` : `https://discordapp.com`;
+        const elImg = document.getElementById('profileAvatar');
+        const elName = document.getElementById('profileName');
+        if (elImg) elImg.src = av;
+        if (elName) elName.textContent = me.nickname || me.global_name || me.username || 'Thành viên';
+      }
+    }
+  } catch (e) {}
+})();
