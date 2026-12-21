@@ -838,18 +838,26 @@ syncPlayerToWeb(player);
 return interaction.update(buildModernPlayerV2(player));
 }
 if (interaction.customId === 'music_skip') {
-await player.skip();
-return interaction.reply({ content: '⏭️ Đã qua bài tiếp theo!', ephemeral: true });
+  await interaction.deferReply({ ephemeral: true });
+  if (player.queue.tracks.length === 0) {
+    await player.stopPlaying().catch(() => {});
+    return interaction.editReply("⏭️ Đã dừng bài hiện tại (hàng đợi đang trống).");
+  }
+  await player.skip().catch(() => {});
+  return interaction.editReply("⏭️ Đã qua bài tiếp theo!");
 }
 if (interaction.customId === 'music_prev') {
-const prev = await player.queue.shiftPrevious();
-if (!prev) {
-await player.seek(0);
-syncPlayerToWeb(player);
-return interaction.reply({ content: '⏮️ Đã phát lại từ đầu bài!', ephemeral: true });
-}
-await player.play({ clientData: { previousTrack: prev } });
-return interaction.reply({ content: '⏮️ Đã quay lại bài trước!', ephemeral: true });
+  await interaction.deferReply({ ephemeral: true });
+  try {
+    const prev = await player.queue.shiftPrevious();
+    if (prev) {
+      await player.play({ track: prev });
+      return interaction.editReply("⏮️ Đã quay lại bài trước: **" + (prev.info?.title || "Bài trước") + "**");
+    }
+  } catch (e) {}
+  await player.seek(0).catch(() => {});
+  syncPlayerToWeb(player);
+  return interaction.editReply("⏮️ Đã phát lại từ đầu bài!");
 }
 if (interaction.customId === 'music_vol_down' || interaction.customId === 'music_vol_up') {
   const step = interaction.customId === 'music_vol_up' ? 20 : -20;
