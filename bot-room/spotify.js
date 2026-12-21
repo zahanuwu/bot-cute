@@ -10,7 +10,7 @@ module.exports = async function(url) {
       const data = JSON.parse(next[1]);
       const entity = data?.props?.pageProps?.state?.data?.entity;
       if (entity?.trackList?.length) {
-        return entity.trackList.slice(0, 25).map(t => (t.title + ' ' + (t.subtitle || '')).trim());
+        return entity.trackList.slice(0, 100).map(t => (t.title + ' ' + (t.subtitle || '')).trim());
       }
       if (entity?.title) return [(entity.title + ' ' + (entity.subtitle || '')).trim()];
     } catch (e) {}
