@@ -232,7 +232,7 @@
       <div id="miniAuthor" class="mini-author">Bot Room Player</div>
     </div>
     <div class="mini-btns" onclick="event.stopPropagation()">
-      <button id="miniPauseBtn" onclick="sendControl('pause')">⏸️</button>
+      <button id="miniPauseBtn" onclick="sendControl('togglePause')">⏸️</button>
       <button onclick="sendControl('skip')">⏭️</button>
     </div>
   </div>
@@ -252,7 +252,7 @@
     <div class="fp-top">
       <button onclick="closeFullPlayer()" style="background:none;border:none;color:var(--text);font-size:1rem;cursor:pointer;">▼ Thu nhỏ</button>
       <div style="font-weight:700;font-size:0.9rem;">Trình phát đồng bộ</div>
-      <button onclick="sendControl('like')" style="background:none;border:none;color:var(--text);font-size:1.2rem;cursor:pointer;">🤍</button>
+      <button onclick="sendControl('toggleLike')" style="background:none;border:none;color:var(--text);font-size:1.2rem;cursor:pointer;">🤍</button>
     </div>
 
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
@@ -285,7 +285,7 @@
     <div class="fp-controls">
       <button onclick="sendControl('loop')">🔁</button>
       <button onclick="sendControl('prev')">⏮️</button>
-      <button id="fpPauseBtn" class="play-big" onclick="sendControl('pause')">⏸️</button>
+      <button id="fpPauseBtn" class="play-big" onclick="sendControl('togglePause')">⏸️</button>
       <button onclick="sendControl('skip')">⏭️</button>
       <button onclick="sendControl('stop')">⏹️</button>
     </div>
