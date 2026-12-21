@@ -333,24 +333,6 @@ client.lavalink.on('trackError', async (player, track, payload) => {
   if (vc) vc.send('⚠ Không phát được luồng âm thanh bài này (' + (payload?.exception?.message || 'Nguồn bị chặn') + ').').catch(() => {});
 });
 client.lavalink.on('queueEnd', async (player) => {
-  setTimeout(async () => {
-    const ch = client.channels.cache.get(player.voiceChannelId);
-    if (ch && ch.members.filter(m => !m.user.bot).size === 0 && db.activeRooms[ch.id]) {
-      await player.destroy().catch(() => {});
-      delete db.activeRooms[ch.id];
-      saveDB();
-      await ch.delete().catch(() => {});
-    }
-  }, 5000);
-  setTimeout(async () => {
-    const ch = client.channels.cache.get(player.voiceChannelId);
-    if (ch && ch.members.filter(m => !m.user.bot).size === 0 && db.activeRooms[ch.id]) {
-      await player.destroy().catch(() => {});
-      delete db.activeRooms[ch.id];
-      saveDB();
-      await ch.delete().catch(() => {});
-    }
-  }, 5000);
 // Hỗ trợ chế độ Radio (Autoplay) từ Web Activity
 if (sharedState.radioRooms.has(player.voiceChannelId) && player.queue.previous.length > 0) {
 const lastTrack = player.queue.previous[0];
@@ -629,8 +611,7 @@ if (txtCh) await txtCh.permissionOverwrites.delete(member.id).catch(() => {});
 }
 const humans = leftChannel.members.filter((m) => !m.user.bot);
 // Nếu phòng trống hoàn toàn -> Giải tán phòng & dọn dẹp
-const activeP = client.lavalink.getPlayer(guild.id);
-if (humans.size === 0 && !(activeP && activeP.voiceChannelId === leftChannel.id && (activeP.playing || activeP.paused))) {
+const ap=client.lavalink.getPlayer(guild.id); if (humans.size === 0 && !(ap && ap.voiceChannelId === leftChannel.id && (ap.playing || ap.paused))) {
 try {
 const player = client.lavalink.getPlayer(guild.id);
 if (player && player.voiceChannelId === leftChannel.id) {
@@ -668,7 +649,108 @@ return;
 // Nếu vẫn còn người trong phòng -> Gửi câu tạm biệt ngẫu nhiên
 const leaveText = getRandomLine(LEAVE_MESSAGES, `<@${member.id}>`);
 await leftChannel.send({ content: leaveText }).catch(() => {});
-return;
+// Nếu chủ phòng thoát ra -> Tự động chuyển quyền cho người còn lại đầu tiên
+if (false && member.id === room.ownerId) {
+const nextOwner = humans.first();
+if (nextOwner) {
+room.ownerId = nextOwner.id;
+saveDB();
+await leftChannel.permissionOverwrites.edit(nextOwner.id, {
+ViewChannel: true,
+Connect: true,
+ManageChannels: true,
+MoveMembers: true
+}).catch(() => {});
+await leftChannel.send({
+          content: `👑 Chủ phòng cũ đã rời đi, quyền chủ phòng tự động chuyển cho <@${nextOwner.id}>!`,
+...buildRoomControlPanel(leftChannel.id)
+}).catch(() => {});
+}
+}
+}
+});
+// ==========================================
+// XỬ LÝ SLASH COMMANDS, NÚT BẤM, MENU, MODAL
+// ==========================================
+client.on(Events.InteractionCreate, async (interaction) => {
+// --- 1. LỆNH SLASH ---
+if (interaction.isChatInputCommand()) {
+if (interaction.commandName === 'setup-room') {
+await interaction.deferReply({ ephemeral: true });
+const category = await interaction.guild.channels.create({
+name: '🍵・PHÒNG THOẠI RIÊNG',
+type: ChannelType.GuildCategory
+});
+const createCh = await interaction.guild.channels.create({
+name: '🍵・Bấm để tạo phòng',
+type: ChannelType.GuildVoice,
+parent: category.id
+});
+db.config.categoryId = category.id;
+db.config.createChannelId = createCh.id;
+saveDB();
+      return interaction.editReply(`✅ Đã thiết lập xong!\n• Category: **${category.name}**\n• Kênh tạo phòng: <#${createCh.id}>`);
+}
+if (interaction.commandName === 'voice') {
+const vc = interaction.member.voice?.channel;
+if (!vc || !db.activeRooms[vc.id]) {
+return interaction.reply({ content: '❌ Bạn phải đang ở trong một phòng thoại tạm thời!', ephemeral: true });
+}
+return interaction.reply({ ...buildRoomControlPanel(vc.id), ephemeral: true });
+}
+if (interaction.commandName === 'join') {
+const pinInput = interaction.options.getString('pin').trim();
+const matchedEntry = Object.entries(db.activeRooms).find(([, data]) => data.pin && data.pin === pinInput);
+if (!matchedEntry) {
+return interaction.reply({ content: '❌ Mã PIN không chính xác hoặc phòng không tồn tại!', ephemeral: true });
+}
+const [targetChannelId] = matchedEntry;
+const targetCh = interaction.guild.channels.cache.get(targetChannelId);
+if (!targetCh) return interaction.reply({ content: '❌ Phòng này đã đóng.', ephemeral: true });
+await targetCh.permissionOverwrites.edit(interaction.user.id, { ViewChannel: true, Connect: true });
+if (interaction.member.voice?.channel) {
+await interaction.member.voice.setChannel(targetCh).catch(() => {});
+}
+return interaction.reply({ content: `🔓 Đã mở quyền vào phòng <#${targetChannelId}>!`, ephemeral: true });
+}
+if (interaction.commandName === 'topvoice') {
+const sorted = Object.entries(db.voiceStats)
+.sort(([, a], [, b]) => b.totalSeconds - a.totalSeconds)
+.slice(0, 10);
+if (!sorted.length) {
+return interaction.reply({ content: '📊 Chưa có dữ liệu thời gian voice trong server.', ephemeral: true });
+}
+const lines = sorted.map(([uid, st], idx) => {
+const hrs = (st.totalSeconds / 3600).toFixed(1);
+const roleObj = getTargetVoiceRole(st.totalSeconds);
+return `**#${idx + 1}** <@${uid}> — **${hrs} giờ** (${roleObj.name})`;
+});
+const embed = new EmbedBuilder()
+.setColor('#d4b86a')
+.setTitle('🏆 Bảng Xếp Hạng Treo Voice')
+.setDescription(lines.join('\n'));
+return interaction.reply({ embeds: [embed] });
+}
+}
+const channel = interaction.channel;
+// --- 2. NÚT BẤM ---
+if (interaction.isButton()) {
+// Nút chặn nhanh dưới tin nhắn chào khi có người vào phòng
+if (interaction.customId.startsWith('quick_block_')) {
+if (!channel || !isRoomManager(channel.id, interaction.user.id)) {
+return interaction.reply({ content: '❌ Chỉ chủ phòng hoặc phó phòng mới bấm được nút này!', ephemeral: true });
+}
+const targetId = interaction.customId.replace('quick_block_', '');
+await channel.permissionOverwrites.edit(targetId, { Connect: false });
+const targetMember = await interaction.guild.members.fetch(targetId).catch(() => null);
+if (targetMember && targetMember.voice?.channelId === channel.id) {
+await targetMember.voice.disconnect().catch(() => {});
+}
+return interaction.reply({ content: `🚫 Đã chặn và đá <@${targetId}> khỏi phòng!`, ephemeral: true });
+}
+// Nút gõ cửa xin vào phòng (Knock)
+if (interaction.customId === 'btn_knock_room') {
+if (!channel || !db.activeRooms[channel.id]) return;
 const room = db.activeRooms[channel.id];
 const row = new ActionRowBuilder().addComponents(
 new ButtonBuilder().setCustomId(`knock_accept_${interaction.user.id}`).setLabel('Chấp nhận').setStyle(ButtonStyle.Success),
@@ -773,14 +855,6 @@ if (interaction.customId === 'music_vol_down' || interaction.customId === 'music
   const step = interaction.customId === 'music_vol_up' ? 20 : -20;
   const nextVol = Math.min(200, Math.max(10, (player.volume || 150) + step));
   await player.setVolume(nextVol); const g=Math.max(-0.25,Math.min(0.25,(nextVol-100)/400)); if(player.filterManager?.setEQ) await player.filterManager.setEQ(Array.from({length:15},(_,band)=>({band,gain:g}))).catch(()=>{});
-  const gain = Math.max(-0.25, Math.min(0.25, (nextVol - 100) / 400));
-  if (player.filterManager?.setEQ) {
-    await player.filterManager.setEQ(Array.from({ length: 15 }, (_, band) => ({ band, gain }))).catch(() => {});
-  }
-  const gain = Math.max(-0.25, Math.min(0.25, (nextVol - 100) / 400));
-  if (player.filterManager?.setEQ) {
-    await player.filterManager.setEQ(Array.from({ length: 15 }, (_, band) => ({ band, gain }))).catch(() => {});
-  }
   return interaction.update(buildModernPlayerV2(player));
 }
 if (interaction.customId === 'music_loop') {
@@ -834,18 +908,9 @@ flags: MessageFlags.IsComponentsV2
         const hasHttp = rawInput.startsWith('http://') || rawInput.startsWith('https://');
         const cleanUrl = hasHttp ? rawInput.split('&')[0].split('?si=')[0] : rawInput;
         let foundTrack = null;
-        let searchTarget = cleanUrl;
-        if (hasHttp && cleanUrl.includes('https://spotify.com')) {
-          try {
-            const spRes = await fetch('https://spotify.com' + encodeURIComponent(cleanUrl));
-            const spData = await spRes.json();
-            if (spData?.title) searchTarget = spData.title + (spData.author_name ? ' ' + spData.author_name : '');
-          } catch (e) {}
-        }
-        const isStillUrl = searchTarget.startsWith('http://') || searchTarget.startsWith('https://');
-        const candidates = isStillUrl
-          ? [searchTarget]
-          : ['ytsearch:' + searchTarget, 'ytmsearch:' + searchTarget, 'scsearch:' + searchTarget];
+        const candidates = hasHttp
+          ? (cleanUrl.includes("https://spotify.com") ? ["ytsearch:" + cleanUrl] : [cleanUrl])
+          : ['ytmsearch:' + cleanUrl, 'ytsearch:' + cleanUrl, 'scsearch:' + cleanUrl];
 
         if (hasHttp && (cleanUrl.includes('youtu.be/') || cleanUrl.includes('https://youtube.com'))) {
           const idMatch = cleanUrl.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
@@ -1359,4 +1424,4 @@ if (interaction.isRoleSelectMenu() && interaction.customId === 'act_role_perm') 
 }
 });
 
-client.login(process.env.DISCORD_TOKEN);if(false){
+client.login(process.env.DISCORD_TOKEN);
