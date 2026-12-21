@@ -41,7 +41,7 @@ async function resolveTikTokDirect(rawUrl) {
     const baseUrl = (process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL || '').replace(/\/$/, '');
     const localMp4Url = `${baseUrl}/api/tiktok-file/tt_${vidId}.mp4`;
     return {
-      title: (d.title || 'Video TikTok').slice(0, 100),
+      title: (d.title || 'Video TikTok').replace(/[\[\]()\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 85) || 'Video TikTok',
       author: d.uploader || d.creator || 'TikTok',
       uri: localMp4Url,
       identifier: 'tt_' + vidId,
@@ -999,7 +999,7 @@ flags: MessageFlags.IsComponentsV2
 
         for (const item of candidates) {
           try {
-            const ttMeta = await resolveTikTokDirect(item);
+            const rawUrl = item; const ttMeta = await resolveTikTokDirect(item);
             const searchQ = ttMeta ? ttMeta.uri : item;
             const result = await audioPlayer.search({ query: searchQ }, interaction.user);
             if (!result || !result.tracks || !result.tracks.length) { lastTikTokDebug += `LavalinkLoadType:${result?.loadType || 'none'}(${result?.exception?.message || ''}); `; } if (result && result.tracks && result.tracks.length > 0) {
@@ -1009,7 +1009,7 @@ flags: MessageFlags.IsComponentsV2
                 tr.info.author = ttMeta.author;
                 tr.info.artworkUrl = ttMeta.artworkUrl;
                 tr.info.identifier = ttMeta.identifier;
-                tr.info.uri = ttMeta.uri;
+                tr.info.uri = rawUrl ? rawUrl.trim() : ttMeta.uri;
                 tr.pluginInfo = { ...(tr.pluginInfo || {}), isTikTok: true, videoUrl: ttMeta.uri };
               }
               foundTrack = result;
