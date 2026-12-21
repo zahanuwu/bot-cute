@@ -23,25 +23,22 @@ async function resolveTikTokDirect(rawUrl) {
   if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.includes('tiktok.com')) return null;
   try {
     const bin = await ensureYtDlp();
-    const jsonStr = await new Promise((resolve, reject) => {
-      execFile(bin, ['--no-warnings', '--dump-single-json', '-f', 'best[ext=mp4]/best', rawUrl.trim()], { timeout: 25000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
+    const tmpTpl = path.join('/tmp', 'tt_%(id)s.%(ext)s');
+    const fmt = 'best[vcodec^=avc][ext=mp4]/best[ext=mp4]/best';
+    const stdout = await new Promise((resolve, reject) => {
+      execFile(bin, ['--no-warnings', '--no-playlist', '-f', fmt, '--merge-output-format', 'mp4', '--print-json', '-o', tmpTpl, rawUrl.trim()], { timeout: 35000, maxBuffer: 15 * 1024 * 1024 }, (err, out, stderr) => {
         if (err) return reject(new Error((stderr || err.message || '').slice(0, 140)));
-        resolve(stdout);
+        resolve(out);
       });
     });
-    const d = JSON.parse(jsonStr);
+    const lines = stdout.trim().split('\n');
+    const d = JSON.parse(lines[lines.length - 1]);
     const vidId = String(d.id || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '');
-    const outFile = path.join('/tmp', `tt_${vidId}.mp4`);
-    if (!fs.existsSync(outFile) || fs.statSync(outFile).size < 10000) {
-      await new Promise((resolve, reject) => {
-        execFile(bin, ['--no-warnings', '-f', 'best[ext=mp4]/best', '--merge-output-format', 'mp4', '-o', outFile, rawUrl.trim()], { timeout: 45000 }, (err, stdout, stderr) => {
-          if (err) return reject(new Error((stderr || err.message || '').slice(0, 140)));
-          resolve();
-        });
-      });
+    const finalFile = path.join('/tmp', `tt_${vidId}.mp4`);
+    if (d._filename && d._filename !== finalFile && fs.existsSync(d._filename)) {
+      fs.renameSync(d._filename, finalFile);
     }
     const baseUrl = (process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL || '').replace(/\/$/, '');
-    if (!baseUrl) lastTikTokDebug += 'NoRenderUrl; ';
     const localMp4Url = `${baseUrl}/api/tiktok-file/tt_${vidId}.mp4`;
     return {
       title: (d.title || 'Video TikTok').slice(0, 100),

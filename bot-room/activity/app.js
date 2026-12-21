@@ -63,12 +63,14 @@ function updateUI(s) {
       ttVid.muted = true;
       ttVid.autoplay = true;
       ttVid.loop = true;
+      ttVid.preload = 'auto';
       ttVid.style.cssText = 'width:100%;height:100%;max-height:62vh;object-fit:contain;background:#000;border-radius:14px;';
       ytBox.parentElement.appendChild(ttVid);
     }
     if (ttVid) {
       ttVid.style.display = 'block';
-      const streamSrc = cur.uri.includes('/api/tiktok-file/') ? cur.uri : `/api/tiktok-stream?url=${encodeURIComponent(cur.uri)}`;
+      const mFile = cur.uri.match(/(\/api\/tiktok-file\/tt_[a-zA-Z0-9_-]+\.mp4)/);
+      const streamSrc = mFile ? mFile[1] : `/api/tiktok-stream?url=${encodeURIComponent(cur.uri)}`;
       if (lastVideoId !== cur.identifier) {
         lastVideoId = cur.identifier;
         ttVid.src = streamSrc;
