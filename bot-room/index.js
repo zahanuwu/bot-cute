@@ -907,7 +907,7 @@ flags: MessageFlags.IsComponentsV2
 
         const hasHttp = rawInput.startsWith('http://') || rawInput.startsWith('https://');
         const cleanUrl = hasHttp ? rawInput.split('&')[0].split('?si=')[0] : rawInput;
-        let foundTrack = null;
+        if(hasHttp && /spotify\.(com|link)/i.test(cleanUrl)){const sp=await require("./spotify")(cleanUrl);const tr=[];for(const t of sp){const r=await audioPlayer.search({query:"ytsearch:"+t},interaction.user).catch(()=>null);if(r?.tracks?.[0])tr.push(r.tracks[0]);}if(tr.length){await audioPlayer.queue.add(tr);if(!audioPlayer.playing&&!audioPlayer.paused)await audioPlayer.play();return interaction.editReply("✅ Đã thêm "+tr.length+" bài từ Spotify!");}} let foundTrack = null;
         const candidates = hasHttp
           ? (/spotify\.(com|link)/i.test(cleanUrl) ? ["ytsearch:" + (((await (await fetch(cleanUrl)).text().catch(()=>"")).match(/<title>([^<]+)<\/title>/i)?.[1] || "").replace(/\s*[|-]\s*Spotify.*/i,"").trim() || cleanUrl)] : [cleanUrl])
           : ['ytmsearch:' + cleanUrl, 'ytsearch:' + cleanUrl, 'scsearch:' + cleanUrl];
