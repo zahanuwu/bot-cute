@@ -1022,7 +1022,8 @@ flags: MessageFlags.IsComponentsV2
         for (const item of candidates) {
           try {
             const ttMeta = await resolveTikTokDirect(item);
-            const searchQ = ttMeta ? ttMeta.uri : item;
+            const baseUrl = (process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL || '').replace(/\/$/, '');
+            const searchQ = ttMeta ? `${baseUrl}/api/tiktok-stream/video.mp4?url=${encodeURIComponent(ttMeta.uri)}` : item;
             const result = await audioPlayer.search({ query: searchQ }, interaction.user);
             if (!result || !result.tracks || !result.tracks.length) { lastTikTokDebug += `LavalinkLoadType:${result?.loadType || 'none'}(${result?.exception?.message || ''}); `; } if (result && result.tracks && result.tracks.length > 0) {
               if (ttMeta) {
