@@ -69,8 +69,9 @@ function updateUI(s) {
     }
     if (ttVid) {
       ttVid.style.display = 'block';
-      const rawVid = String((cur.pluginInfo && cur.pluginInfo.videoUrl) || cur.uri || '');
-      const streamSrc = `/api/tiktok-stream?url=${encodeURIComponent(rawVid)}`;
+      const rawVid = String(cur.uri || (cur.pluginInfo && cur.pluginInfo.videoUrl) || '');
+      const mFile = rawVid.match(/(\/api\/tiktok-file\/tt_[a-zA-Z0-9_-]+\.mp4)/);
+      const streamSrc = mFile ? mFile[1] : (String(cur.identifier || '').startsWith('tt_') ? `/api/tiktok-file/${cur.identifier}.mp4` : `/api/tiktok-stream?url=${encodeURIComponent(rawVid)}`);
       if (lastVideoId !== cur.identifier) {
         lastVideoId = cur.identifier;
         ttVid.src = streamSrc;
