@@ -366,23 +366,57 @@ setInterval(async () => {
   }, 800);
 })();
 
+// === AUTO-FIX SYNC VIDEO & BUTTON ===
+(function() {
+  let localPaused = false;
 
-// === AUTO-FIX SYNC VIDEO PAUSE/STOP ===
-setInterval(() => {
-  const v = document.querySelector("#ytPlayer video, video");
-  if (!v) return;
-  const btn = document.getElementById("fpPauseBtn") || document.getElementById("miniPauseBtn");
-  const isPausedUI = btn && btn.textContent.includes("▶");
-  const titleEl = document.getElementById("fpTitle") || document.getElementById("heroTitle");
-  const isStoppedUI = titleEl && titleEl.textContent.includes("Chưa có bài hát");
-  v.loop = false;
-  if (isStoppedUI) {
-    v.pause();
-    v.removeAttribute("src");
-    v.load();
-  } else if (isPausedUI && !v.paused) {
-    v.pause();
-  } else if (!isPausedUI && v.paused && !v.ended && v.readyState >= 2) {
-    v.play().catch(() => {});
+  function updatePauseBtns(isPaused) {
+    const icon = isPaused ? "\u25b6" : "\u23f8";
+    ["fpPauseBtn", "miniPauseBtn"].forEach(id => {
+      const b = document.getElementById(id);
+      if (b && b.textContent.trim() !== icon) b.textContent = icon;
+    });
   }
-}, 400);
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("#fpPauseBtn, #miniPauseBtn");
+    if (btn) {
+      localPaused = !localPaused;
+      updatePauseBtns(localPaused);
+      const v = document.querySelector("#ytPlayer video, video");
+      if (v) {
+        if (localPaused) v.pause();
+        else if (!v.ended) v.play().catch(() => {});
+      }
+    }
+    const stopBtn = e.target.closest("button[onclick*='stop']");
+    if (stopBtn) {
+      localPaused = true;
+      updatePauseBtns(true);
+      const v2 = document.querySelector("#ytPlayer video, video");
+      if (v2) {
+        v2.pause();
+        v2.removeAttribute("src");
+        v2.load();
+      }
+    }
+  }, true);
+
+  setInterval(() => {
+    const v3 = document.querySelector("#ytPlayer video, video");
+    const titleEl = document.getElementById("fpTitle") || document.getElementById("heroTitle");
+    const isStoppedUI = titleEl && titleEl.textContent.includes("Ch\u01b0a c\u00f3 b\u00e0i h\u00e1t");
+    if (v3) {
+      v3.loop = false;
+      if (isStoppedUI) {
+        v3.pause();
+        v3.removeAttribute("src");
+        v3.load();
+      } else if (localPaused && !v3.paused) {
+        v3.pause();
+      } else if (!localPaused && v3.paused && !v3.ended && v3.readyState >= 2) {
+        v3.play().catch(() => {});
+      }
+    }
+  }, 300);
+})();
