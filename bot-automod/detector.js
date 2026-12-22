@@ -11,10 +11,16 @@ const LEET_MAP = {
 };
 
 const HOMOGLYPH_MAP = {
-  "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "і": "i"
+  "а": "a",
+  "е": "e",
+  "о": "o",
+  "р": "p",
+  "с": "c",
+  "х": "x",
+  "і": "i"
 };
 
-export function normalizeText(input = "") {
+function normalizeText(input = "") {
   let s = String(input)
     .replace(/[\u200B-\u200D\uFEFF\u202A-\u202E]/g, "")
     .toLowerCase();
@@ -30,7 +36,11 @@ function compactText(normalized) {
   return normalized.replace(/[^a-z0-9]/g, "");
 }
 
-export function findKeywordMatch(content, keywordData) {
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function findKeywordMatch(content, keywordData) {
   if (!content) return null;
   const normContent = normalizeText(content);
   const compactContent = compactText(normContent);
@@ -49,7 +59,10 @@ export function findKeywordMatch(content, keywordData) {
       const compactCand = compactText(normCand);
       if (!compactCand) continue;
 
-      const wordBoundaryRegex = new RegExp(`(^|[^a-z0-9])${escapeRegex(normCand)}([^a-z0-9]|$)`, "i");
+      const wordBoundaryRegex = new RegExp(
+        `(^|[^a-z0-9])${escapeRegex(normCand)}([^a-z0-9]|$)`,
+        "i"
+      );
       if (wordBoundaryRegex.test(normContent) || compactContent.includes(compactCand)) {
         return {
           banned_word: rule.banned,
@@ -62,6 +75,4 @@ export function findKeywordMatch(content, keywordData) {
   return null;
 }
 
-function escapeRegex(str) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+module.exports = { normalizeText, findKeywordMatch };
