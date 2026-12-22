@@ -90,7 +90,8 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
     if (wrap) {
       wrap.querySelectorAll('iframe, #ytPlayer').forEach(el => { el.style.display = 'block'; });
     }
-    if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) {
+    const vAll=document.querySelectorAll("video");vAll.forEach(v=>{v.muted=true;v.volume=0;v.loop=false;if(s.paused)v.pause();else if(v.src&&!v.ended&&v.paused&&!window._manualPauseLock)v.play().catch(()=>{});});const ic=s.paused?"\u25b6":"\u23f8";["fpPauseBtn","miniPauseBtn"].forEach(id=>{const b=document.getElementById(id);if(b)b.textContent=ic;});
+if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) {
       lastVideoId = cur.identifier;
       ytPlayer.loadVideoById(cur.identifier);
       ytPlayer.mute();
@@ -114,7 +115,7 @@ async function sendControl(action, payload = {}) {
 }
 window.onYouTubeIframeAPIReady = () => { ytPlayer = new YT.Player('ytPlayer', { height: '100%', width: '100%', playerVars: { autoplay: 1, controls: 1, playsinline: 1, mute: 1 } }); };
 socket.on('refreshState', syncRoom);
-socket.on('syncPlayer', (t) => { lastStateStr = ''; updateUI({ current: t }); });
+socket.on('syncPlayer', (t) => { lastStateStr = ''; updateUI(Object.assign({}, window._roomState || {}, { current: t })); });
 (async () => {
   const p = new URLSearchParams(window.location.search);
   currentChannelId = p.get('channel_id') || p.get('channelId');
@@ -365,131 +366,3 @@ setInterval(async () => {
     }
   }, 800);
 })();
-
-// === SMOOTH 1-LOOP SYNC (NO LAG, NO DESYNC) ===
-(function() {
-  let desiredPause = null;
-  let lockUntil = 0;
-  let lastClick = 0;
-
-  function setBtnIcons(paused) {
-    const ic = paused ? "\u25b6" : "\u23f8";
-    const b1 = document.getElementById("fpPauseBtn");
-    const b2 = document.getElementById("miniPauseBtn");
-    if (b1 && b1.textContent.trim() !== ic) b1.textContent = ic;
-    if (b2 && b2.textContent.trim() !== ic) b2.textContent = ic;
-  }
-
-  function applyVideo(paused) {
-    const v = document.getElementById("ttVideoPlayer");
-    if (!v) return;
-    if (v.loop) v.loop = false;
-    if (paused) {
-      if (!v.paused) v.pause();
-    } else if (v.src && !v.ended && v.paused && v.readyState >= 2) {
-      v.play().catch(() => {});
-    }
-  }
-
-  ["fpPauseBtn", "miniPauseBtn"].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const clone = el.cloneNode(true);
-    clone.removeAttribute("onclick");
-    el.parentNode.replaceChild(clone, el);
-  });
-
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest("#fpPauseBtn, #miniPauseBtn");
-    if (!btn) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    if (Date.now() - lastClick < 650) return;
-    lastClick = Date.now();
-
-    const cur = desiredPause !== null ? desiredPause : !!(window._roomState && window._roomState.paused);
-    desiredPause = !cur;
-    lockUntil = Date.now() + 3000;
-    window._pauseLock = desiredPause;
-
-    setBtnIcons(desiredPause);
-    applyVideo(desiredPause);
-    if (typeof sendControl === "function") sendControl("togglePause");
-  }, true);
-
-  setInterval(() => {
-    const st = window._roomState;
-    if (!st || !st.current) {
-      desiredPause = true;
-      window._pauseLock = true;
-      setBtnIcons(true);
-      const v = document.getElementById("ttVideoPlayer");
-      if (v && v.src) { v.pause(); v.removeAttribute("src"); v.load(); }
-      return;
-    }
-    if (Date.now() > lockUntil && typeof st.paused === "boolean") {
-      desiredPause = st.paused;
-      window._pauseLock = st.paused;
-    }
-    const p = desiredPause !== null ? desiredPause : !!st.paused;
-    setBtnIcons(p);
-    applyVideo(p);
-  }, 800);
-})();
-
-// === UNIVERSAL VIDEO PAUSE & MUTE (ALL <video> TAGS) ===
-(function() {
-  var isPaused = false;
-  var lockUntil = 0;
-  var lastEvent = 0;
-
-  function syncAllVideos(paused) {
-    var vids = document.querySelectorAll("video");
-    for (var i = 0; i < vids.length; i++) {
-      var v = vids[i];
-      v.muted = true;
-      v.volume = 0;
-      v.loop = false;
-      if (paused) {
-        if (!v.paused) v.pause();
-      } else if (v.src && !v.ended && v.paused && v.readyState >= 2) {
-        v.play().catch(function(){});
-      }
-    }
-    var ic = paused ? "\u25b6" : "\u23f8";
-    ["fpPauseBtn", "miniPauseBtn"].forEach(function(id) {
-      var b = document.getElementById(id);
-      if (b && b.textContent.trim() !== ic) b.textContent = ic;
-    });
-  }
-
-  ["pointerup", "click"].forEach(function(evName) {
-    document.addEventListener(evName, function(e) {
-      var btn = e.target.closest("#fpPauseBtn, #miniPauseBtn, button");
-      if (!btn) return;
-      var txt = (btn.textContent || "").trim();
-      var onclk = btn.getAttribute("onclick") || "";
-      if (btn.id === "fpPauseBtn" || btn.id === "miniPauseBtn" || txt === "\u23f8" || txt === "\u25b6" || onclk.indexOf("togglePause") !== -1) {
-        if (Date.now() - lastEvent < 500) return;
-        lastEvent = Date.now();
-        isPaused = !isPaused;
-        lockUntil = Date.now() + 3000;
-        syncAllVideos(isPaused);
-      }
-    }, true);
-  });
-
-  setInterval(function() {
-    var st = window._roomState;
-    if (!st || !st.current) {
-      isPaused = true;
-      syncAllVideos(true);
-      return;
-    }
-    if (Date.now() > lockUntil && typeof st.paused === "boolean") {
-      isPaused = st.paused;
-    }
-    syncAllVideos(isPaused);
-  }, 250);
-})();
-
