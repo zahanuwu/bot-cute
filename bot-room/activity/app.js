@@ -718,3 +718,36 @@ setInterval(async () => {
     }
   }, 600);
 })();
+
+
+(function syncIdleServerAvatarAndControls() {
+  const isDiscordBlueLogo = (src) => {
+    if (!src) return true;
+    return src.includes('https://discord.com') || src.includes('https://discordapp.com') || src.includes('embed/avatars');
+  };
+
+  setInterval(() => {
+    const st = window._roomState || {};
+    const hasTrack = !!(st.current && (st.current.title || st.current.url));
+    const v = document.getElementById('ttVideoPlayer');
+    const hasVideo = !!(v && v.style.display !== 'none');
+    const oldRow = document.querySelector('#fullPlayer .controls-row');
+    const fpImg = document.getElementById('fpCoverImg');
+
+    // 1. An hoan toan cum nut dieu khien khi chua co bai hat / chua co video
+    if (!hasTrack && !hasVideo) {
+      if (oldRow) oldRow.style.display = 'none';
+    } else if (!hasVideo) {
+      if (oldRow) oldRow.style.display = 'flex';
+    }
+
+    // 2. Thay logo Discord xanh mac dinh thanh Avatar Server
+    if (fpImg && st.guildIcon) {
+      if (!hasTrack || isDiscordBlueLogo(fpImg.src)) {
+        if (fpImg.src !== st.guildIcon) fpImg.src = st.guildIcon;
+        fpImg.style.borderRadius = '24px';
+        fpImg.style.objectFit = 'cover';
+      }
+    }
+  }, 400);
+})();

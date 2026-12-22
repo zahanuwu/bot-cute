@@ -16,7 +16,9 @@ function startWebServer(client) {
       const cid = req.query.channelId;
       const ch = cid ? (client.channels.cache.get(cid) || await client.channels.fetch(cid).catch(() => null)) : null;
       const g = (ch && ch.guild) || client.guilds.cache.first();
-      res.json({ url: g ? g.iconURL({ extension: "png", size: 256 }) : null });
+      const gObj = guildId && client && client.guilds ? client.guilds.cache.get(guildId) : null;
+    const guildIcon = gObj && gObj.iconURL ? gObj.iconURL({ extension: 'png', size: 512 }) : (client && client.user ? client.user.displayAvatarURL({ extension: 'png', size: 512 }) : '');
+    res.json({ guildIcon, url: g ? g.iconURL({ extension: "png", size: 256 }) : null });
     } catch (e) { res.json({ url: null }); }
   });
   app.post("/api/token", async (req, res) => {
