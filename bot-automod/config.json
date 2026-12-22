@@ -8,7 +8,7 @@
   },
   "delivery": {
     "replyInChannel": true,
-    "autoDeleteEmbedSec": 0,
+    "autoDeleteEmbedSec": 5,
     "deleteOriginalIfPresent": false
   },
   "escalation": {
