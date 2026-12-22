@@ -1,3 +1,4 @@
+let fpPauseLockUntil = 0;
 const socket = io();
 let currentChannelId = null;
 let currentUser = { id: 'guest', name: 'Thành viên', avatar: 'https://discordapp.com' };
@@ -26,7 +27,7 @@ function renderTrackList(boxId, list, isSearch) {
       ${isSearch ? `<button class="btn-icon btn-accent" onclick='playTrack(${JSON.stringify(t.uri || t.title)})'>+</button>` : `<button class="btn-icon" onclick="sendControl('remove', { index: ${i} })">✕</button>`}
     </div>`).join('');
 }
-function updateUI(s) {
+function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
   if (!s) return;
   const st = JSON.stringify(s); if (st === lastStateStr) return; lastStateStr = st;
   const members = s.listeners || [];
@@ -48,7 +49,53 @@ function updateUI(s) {
   const likes = s.playlists?.likedSongs || [];
   document.getElementById('likedCount').textContent = `${likes.length} bài`;
   renderTrackList('likedList', likes, false);
-  if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) { lastVideoId = cur.identifier; ytPlayer.loadVideoById(cur.identifier); ytPlayer.mute(); }
+  const ytBox = document.getElementById('ytPlayer');
+  const wrap = document.querySelector('#fullPlayer .video-wrap') || (ytBox && ytBox.parentElement);
+  let ttVid = document.getElementById('ttVideoPlayer');
+  const rawStr = `${cur?.uri || ''} ${cur?.identifier || ''} ${cur?.pluginInfo?.videoUrl || ''}`;
+  const mFile = rawStr.match(/(\/api\/tiktok-file\/tt_[a-zA-Z0-9_-]+\.mp4)/);
+  const isTT = !!(cur && (cur.isTikTok || mFile || /tiktok|tikwm/i.test(rawStr)));
+
+  if (isTT && cur) {
+    if (wrap) {
+      wrap.querySelectorAll('iframe, #ytPlayer').forEach(el => { el.style.display = 'none'; });
+    }
+    if (ytPlayer?.pauseVideo) try { ytPlayer.pauseVideo(); } catch (e) {}
+    if (!ttVid && wrap) {
+      ttVid = document.createElement('video');
+      ttVid.id = 'ttVideoPlayer';
+      ttVid.setAttribute('playsinline', '');
+      ttVid.setAttribute('webkit-playsinline', '');
+      ttVid.muted = true;
+      ttVid.autoplay = true;
+      ttVid.loop = false;
+      ttVid.preload = 'auto';
+      ttVid.style.cssText = 'position:relative;z-index:20;width:100%;height:100%;max-height:60vh;object-fit:contain;background:#000;border-radius:14px;display:block;';
+      wrap.appendChild(ttVid);
+    }
+    if (ttVid) {
+      ttVid.controls = false;
+      ttVid.removeAttribute('controls');
+      ttVid.style.display = 'block';
+      const streamSrc = mFile ? mFile[1] : `/api/tiktok-stream?url=${encodeURIComponent(cur.uri || '')}`;
+      if (lastVideoId !== streamSrc) {
+        lastVideoId = streamSrc;
+        ttVid.src = streamSrc;
+        ttVid.load();
+        ttVid.play().catch(() => {});
+      }
+    }
+  } else {
+    if (ttVid) { try { ttVid.pause(); } catch (e) {} ttVid.style.display = 'none'; }
+    if (wrap) {
+      wrap.querySelectorAll('iframe, #ytPlayer').forEach(el => { el.style.display = 'block'; });
+    }
+    if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) {
+      lastVideoId = cur.identifier;
+      ytPlayer.loadVideoById(cur.identifier);
+      ytPlayer.mute();
+    }
+  }
 }
 async function syncRoom() {
   if (!currentChannelId) return;
@@ -216,74 +263,137 @@ setInterval(async () => {
   } catch (e) {}
 }, 800);
 
-// === CLEAN FIX: VIDEO TIKTOK & SYNC PAUSE/STOP ===
-(function() {
-  let isPaused = false;
-  let lastToggle = 0;
+(function initSingleClickFP() {
+  const wireOnce = () => {
+    const fp = document.getElementById('fullPlayer');
+    if (!fp || fp.dataset.singleClickReady === '1') return;
+    const btns = Array.from(fp.querySelectorAll('button'));
+    if (btns.length < 6) return;
+    fp.dataset.singleClickReady = '1';
+    const vw = fp.querySelector('.video-wrap');
+    if (vw) vw.style.pointerEvents = 'none';
 
-  function updatePauseUI(paused) {
-    const ic = paused ? "\u25b6" : "\u23f8";
-    ["fpPauseBtn", "miniPauseBtn"].forEach(id => {
-      const b = document.getElementById(id);
-      if (b && b.textContent.trim() !== ic) b.textContent = ic;
+    const acts = [
+      () => { if (typeof closeFullPlayer === 'function') closeFullPlayer(); },
+      () => { if (typeof sendControl === 'function') sendControl('toggleLike'); },
+      () => { if (typeof sendControl === 'function') sendControl('prev'); },
+      () => {
+        const v = document.getElementById('ttVideoPlayer');
+        const nextPaused = v ? !v.paused : !(window._roomState && window._roomState.paused);
+        if (window._roomState) window._roomState.paused = nextPaused;
+        if (v) { if (nextPaused) v.pause(); else v.play().catch(() => {}); }
+        if (typeof sendControl === 'function') sendControl('togglePause');
+      },
+      () => { if (typeof sendControl === 'function') sendControl('skip'); },
+      () => { if (typeof sendControl === 'function') sendControl('stop'); if (typeof closeFullPlayer === 'function') closeFullPlayer(); }
+    ];
+
+    btns.slice(0, 6).forEach((oldB, i) => {
+      const nb = oldB.cloneNode(true);
+      nb.removeAttribute('onclick');
+      nb.style.pointerEvents = 'auto';
+      nb.style.zIndex = '9999';
+      let last = 0;
+      nb.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (Date.now() - last < 800) return;
+        last = Date.now();
+        acts[i]();
+      });
+      oldB.parentNode.replaceChild(nb, oldB);
     });
-  }
+  };
+  document.addEventListener('click', wireOnce, true);
+  setTimeout(wireOnce, 800);
+})();
 
-  function controlVideo(paused, stopAll) {
-    const v = document.getElementById("ttVideoPlayer") || document.querySelector("#ytPlayer video, video");
-    if (v) {
-      v.loop = false;
-      if (stopAll) {
-        v.pause();
-        v.removeAttribute("src");
-        v.load();
-      } else if (paused) {
-        if (!v.paused) v.pause();
-      } else if (v.src && !v.ended && v.paused) {
-        v.play().catch(() => {});
-      }
-    }
-    if (window.ytPlayer && typeof window.ytPlayer.pauseVideo === "function") {
-      try {
-        if (stopAll || paused) window.ytPlayer.pauseVideo();
-        else window.ytPlayer.playVideo();
-      } catch (e) {}
-    }
-  }
-
-  // Ghi đè nhẹ sendControl gốc để bắt đúng lệnh togglePause và stop
-  const origSendControl = window.sendControl;
-  window.sendControl = async function(action, payload) {
-    if (action === "togglePause") {
-      if (Date.now() - lastToggle < 400) return;
-      lastToggle = Date.now();
-      isPaused = !isPaused;
-      updatePauseUI(isPaused);
-      controlVideo(isPaused, false);
-    } else if (action === "stop") {
-      isPaused = true;
-      updatePauseUI(true);
-      controlVideo(true, true);
-    } else if (action === "playTrack" || action === "skip" || action === "prev") {
-      isPaused = false;
-      updatePauseUI(false);
-    }
-    if (typeof origSendControl === "function") {
-      return origSendControl.apply(this, arguments);
+(function initExactMsSync() {
+  let offsetMs = Number(localStorage.getItem('ttLipSyncOffset') || -500);
+  const syncNow = (force) => {
+    const v = document.getElementById('ttVideoPlayer');
+    const st = window._roomState;
+    if (!v || !st) return;
+    if (st.paused === true) { if (!v.paused) v.pause(); return; }
+    if (v.paused && v.src && v.readyState >= 2) v.play().catch(() => {});
+    if (!v.duration || !isFinite(v.duration) || typeof st.position !== 'number') return;
+    const elapsed = st.paused ? 0 : (Date.now() - (window._roomStateAt || Date.now()));
+    const target = Math.max(0, ((st.position + elapsed + offsetMs) / 1000) % v.duration);
+    v.playbackRate = 1.0;
+    if (force || Math.abs(target - v.currentTime) > 2.5) {
+      try { v.currentTime = target; } catch (e) {}
     }
   };
+  setInterval(() => syncNow(false), 1500);
 
-  setInterval(() => {
-    const cur = window._roomState && window._roomState.current;
-    const v = document.getElementById("ttVideoPlayer") || document.querySelector("#ytPlayer video, video");
-    if (v) v.loop = false;
-    if (!cur) {
-      isPaused = true;
-      updatePauseUI(true);
-      controlVideo(true, true);
-    } else {
-      updatePauseUI(isPaused);
-      controlVideo(isPaused, false);
-    }
-  }, 400);
+  setTimeout(() => {
+    const authorEl = document.getElementById('fpAuthor');
+    if (!authorEl || document.getElementById('syncTunerBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'syncTunerBar';
+    bar.style.cssText = 'margin-top:10px;display:flex;justify-content:center;align-items:center;gap:12px;font-size:12px;color:#ccc;position:relative;z-index:9999;';
+    const render = () => {
+      bar.innerHTML = `<button id="syncMinus" style="background:rgba(255,255,255,0.15);border:none;color:#fff;padding:6px 12px;border-radius:8px;cursor:pointer;">-0.2s</button><span>Khớp nhịp: <b>${(offsetMs/1000).toFixed(1)}s</b></span><button id="syncPlus" style="background:rgba(255,255,255,0.15);border:none;color:#fff;padding:6px 12px;border-radius:8px;cursor:pointer;">+0.2s</button>`;
+      bar.querySelector('#syncMinus').onclick = (e) => { e.stopPropagation(); offsetMs -= 200; localStorage.setItem('ttLipSyncOffset', offsetMs); render(); syncNow(true); };
+      bar.querySelector('#syncPlus').onclick = (e) => { e.stopPropagation(); offsetMs += 200; localStorage.setItem('ttLipSyncOffset', offsetMs); render(); syncNow(true); };
+    };
+    render();
+    authorEl.parentNode.appendChild(bar);
+  }, 800);
 })();
+
+// Mở khóa phát video tự động trên iOS WebKit khi mở #fullPlayer hoặc chạm vào khung video
+(function unlockIosVideo() {
+  const kick = () => {
+    const v = document.getElementById('ttVideoPlayer');
+    if (!v || !v.src) return;
+    if (window._roomState && window._roomState.paused) return;
+    v.muted = true;
+    v.setAttribute('muted', '');
+    v.setAttribute('playsinline', '');
+    if (v.paused) {
+      if (v.readyState === 0) v.load();
+      v.play().catch(() => {});
+    }
+  };
+  document.addEventListener('pointerdown', kick, true);
+  document.addEventListener('touchend', kick, true);
+  setInterval(() => {
+    const fp = document.getElementById('fullPlayer');
+    if (fp && (fp.classList.contains('open') || fp.classList.contains('active') || getComputedStyle(fp).display !== 'none')) {
+      kick();
+    }
+  }, 800);
+})();
+
+
+// === AUTO-FIX SYNC VIDEO PAUSE/STOP ===
+setInterval(() => {
+  const v = document.querySelector("#ytPlayer video, video");
+  if (!v) return;
+  const btn = document.getElementById("fpPauseBtn") || document.getElementById("miniPauseBtn");
+  const isPausedUI = btn && btn.textContent.includes("▶");
+  const titleEl = document.getElementById("fpTitle") || document.getElementById("heroTitle");
+  const isStoppedUI = titleEl && titleEl.textContent.includes("Chưa có bài hát");
+  v.loop = false;
+  if (isStoppedUI) {
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+  } else if (isPausedUI && !v.paused) {
+    v.pause();
+  } else if (!isPausedUI && v.paused && !v.ended && v.readyState >= 2) {
+    v.play().catch(() => {});
+  }
+}, 400);
+
+setInterval(function() {
+  var v = document.querySelector("video");
+  if (!v) return;
+  v.loop = false;
+  var t = document.getElementById("fpTitle");
+  if (t && t.textContent.indexOf("Ch") === 0 && t.textContent.indexOf("b") > 0) {
+    v.pause();
+    v.src = "";
+  }
+}, 500);
