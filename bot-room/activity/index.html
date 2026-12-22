@@ -121,28 +121,12 @@
   <script src="app.js"></script>
 </body>
 </html>
+
 <style>
-@media (max-width: 280px), (max-height: 280px) {
-  body, html {
-    overflow: hidden !important;
-    background: #111 !important;
-  }
-  .bottom-nav, .nav-btn, #miniPlayer, .members-section, #membersRow,
-  .hero-sub, #heroSub, .badge, #listenerBadge, .room-header,
-  #syncTunerBar, button {
-    display: none !important;
-  }
-  #heroCover {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
-    object-fit: cover !important;
-    border-radius: 0 !important;
-    filter: brightness(0.75) !important;
-    z-index: 1 !important;
-  }
-  #ttVideoPlayer {
+@media (max-width: 320px), (max-height: 320px) {
+  body * { visibility: hidden !important; }
+  #heroCover, #ttVideoPlayer, #heroTitle { visibility: visible !important; }
+  #heroCover, #ttVideoPlayer {
     position: fixed !important;
     inset: 0 !important;
     width: 100vw !important;
@@ -150,65 +134,26 @@
     max-height: 100vh !important;
     object-fit: cover !important;
     border-radius: 0 !important;
-    z-index: 5 !important;
+    z-index: 9990 !important;
   }
-  #heroTitle, #fpTitle {
+  #heroCover { filter: brightness(0.78) !important; }
+  #ttVideoPlayer { z-index: 9995 !important; }
+  #heroTitle {
     position: fixed !important;
-    left: 10px !important;
-    right: 10px !important;
-    bottom: 10px !important;
-    font-size: 13px !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 8px !important;
+    z-index: 9999 !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
     color: #fff !important;
     text-align: center !important;
-    text-shadow: 0 2px 8px rgba(0,0,0,0.9) !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    z-index: 10 !important;
-  }
-}
-</style>
-<style>
-@media (max-width: 320px), (max-height: 320px) {
-  .mini-player, .mini-bar, .player-bar, .bottom-bar, .nav-bar,
-  #miniTitle, #miniAuthor, #miniCover, .hero-card > div:not(#heroTitle),
-  .section-head, .queue-card, .tab-pane:not(#tab-home) {
-    display: none !important;
-    opacity: 0 !important;
-    visibility: hidden !important;
-  }
-  #heroCover {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover !important;
-    z-index: 9990 !important;
-    filter: brightness(0.8) !important;
-  }
-  #ttVideoPlayer {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover !important;
-    z-index: 9995 !important;
-  }
-  #heroTitle {
-    display: block !important;
-    position: fixed !important;
-    bottom: 8px !important;
-    left: 8px !important;
-    right: 8px !important;
-    z-index: 9999 !important;
-    font-size: 12px !important;
     background: rgba(0, 0, 0, 0.55) !important;
     padding: 4px 8px !important;
     border-radius: 8px !important;
-    backdrop-filter: blur(6px) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
   }
 }
 </style>
