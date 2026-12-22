@@ -22,47 +22,29 @@ async function resolveTikTokDirect(rawUrl) {
   lastTikTokDebug = '';
   if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.includes('tiktok.com')) return null;
   try {
-    // Dọn bớt file cũ hơn 10 phút trong /tmp để nhẹ RAM
-    try {
-      const now = Date.now();
-      for (const f of fs.readdirSync('/tmp')) {
-        if (f.startsWith('tt_') && f.endsWith('.mp4')) {
-          const p = path.join('/tmp', f);
-          if (now - fs.statSync(p).mtimeMs > 600000) fs.unlinkSync(p);
-        }
-      }
-    } catch (ce) {}
-
-    const bin = await ensureYtDlp();
-    const tmpTpl = path.join('/tmp', 'tt_%(id)s.%(ext)s');
-    const fmt = 'best[ext=mp4]/best';
-    const stdout = await new Promise((resolve, reject) => {
-      execFile(bin, ['--no-warnings', '--no-playlist', '-f', fmt, '--merge-output-format', 'mp4', '--print-json', '-o', tmpTpl, rawUrl.trim()], { timeout: 18000, maxBuffer: 10 * 1024 * 1024 }, (err, out, stderr) => {
-        if (err) return reject(new Error((stderr || err.message || '').slice(0, 140)));
-        resolve(out);
-      });
-    });
-    const lines = stdout.trim().split('\n');
-    const d = JSON.parse(lines[lines.length - 1]);
-    const vidId = String(d.id || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '');
-    const finalFile = path.join('/tmp', `tt_${vidId}.mp4`);
-    if (d._filename && d._filename !== finalFile && fs.existsSync(d._filename)) {
-      fs.renameSync(d._filename, finalFile);
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);
+    const api = 'https://tikwm.com' + encodeURIComponent(rawUrl.trim());
+    const res = await fetch(api, { signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    clearTimeout(t);
+    const json = await res.json();
+    const d = json && json.data;
+    if (d && (d.play || d.wmplay)) {
+      const videoUrl = d.play || d.wmplay;
+      const cleanTitle = (d.title || 'Video TikTok').replace(/[\[\]()\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 85) || 'Video TikTok';
+      return {
+        title: cleanTitle,
+        author: (d.author && (d.author.nickname || d.author.unique_id)) || 'TikTok',
+        uri: videoUrl,
+        identifier: 'tt_' + (d.id || Date.now()),
+        artworkUrl: d.cover || d.origin_cover || '',
+        duration: Math.round((d.duration || 15) * 1000),
+        isTikTok: true
+      };
     }
-    const baseUrl = (process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL || '').replace(/\/$/, '');
-    const localMp4Url = `${baseUrl}/api/tiktok-file/tt_${vidId}.mp4`;
-    const cleanTitle = (d.title || 'Video TikTok').replace(/[\[\]()\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 85) || 'Video TikTok';
-    return {
-      title: cleanTitle,
-      author: d.uploader || d.creator || 'TikTok',
-      uri: localMp4Url,
-      identifier: 'tt_' + vidId,
-      artworkUrl: d.thumbnail || '',
-      duration: Math.round((d.duration || 15) * 1000),
-      isTikTok: true
-    };
+    lastTikTokDebug = 'TikWM empty: ' + (json && json.msg ? json.msg : 'no data');
   } catch (e) {
-    lastTikTokDebug += `YtDlpErr:${e.message}; `;
+    lastTikTokDebug = 'TikWM Err: ' + e.message;
   }
   return null;
 }
