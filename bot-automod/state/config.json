@@ -1,1 +1,30 @@
-{}
+{
+  "brandName": "Gain & I",
+  "logChannelId": "1584994754737864837",
+  "embedColors": {
+    "warn1": 16750266,
+    "warn2": 16733525,
+    "warn3": 13369344
+  },
+  "delivery": {
+    "replyInChannel": true,
+    "autoDeleteEmbedSec": 5,
+    "deleteOriginalIfPresent": false
+  },
+  "escalation": {
+    "windowMinutes": 30,
+    "warn2TimeoutSec": 300,
+    "warn3TimeoutSec": 1800
+  },
+  "bypass": {
+    "channelIds": [],
+    "roleIds": []
+  },
+  "toggles": {
+    "checkMessageUpdate": true,
+    "checkAutoModExecution": true,
+    "antiLink": false,
+    "antiInvite": false,
+    "antiSpam": false
+  }
+}
