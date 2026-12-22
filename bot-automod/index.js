@@ -73,12 +73,11 @@ function saveKeywords() {
 
 const { createAntiRaidModule } = require("./antiRaid");
 const antiRaid = createAntiRaidModule({
-  client,
   config,
   saveConfig,
   getLogChannelId: () => config.logChannelId,
-  getBypassChannelIds: () => config.bypassChannelIds || [],
-  getBypassRoleIds: () => config.bypassRoleIds || [],
+  getBypassChannelIds: () => config.bypass?.channelIds || [],
+  getBypassRoleIds: () => config.bypass?.roleIds || [],
 });
 antiRaid.ensureConfig();
 
