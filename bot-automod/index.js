@@ -330,7 +330,7 @@ client.on("messageCreate", async (message) => {
     member: message.member,
     content: message.content,
     source: "messageCreate",
-    matches
+    matches,
     autoDeleteSec: Number(config.delivery?.autoDeleteEmbedSec ?? 5),
   });
 });
@@ -349,7 +349,7 @@ client.on("messageUpdate", async (_oldMsg, newMsg) => {
     member: newMsg.member,
     content,
     source: "messageUpdate",
-    matches
+    matches,
     autoDeleteSec: Number(config.delivery?.autoDeleteEmbedSec ?? 5),
   });
 });
