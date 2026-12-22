@@ -52,7 +52,39 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
   const ytBox = document.getElementById('ytPlayer');
   const wrap = document.querySelector('#fullPlayer .video-wrap') || (ytBox && ytBox.parentElement);
   let ttVid = document.getElementById('ttVideoPlayer');
-  if(wrap&&cur){var _s=(cur.uri||'')+' '+(cur.identifier||'');if(!(cur.isTikTok||/tiktok|tikwm|tt_/i.test(_s))){if(ytBox)ytBox.style.display='none';var _m=_s.match(/(?:v=|be\/)([a-zA-Z0-9_-]{11})/);var _yid=_m?_m[1]:(/^[a-zA-Z0-9_-]{11}$/.test(cur.identifier||'')&&!/spotify/i.test(_s)?cur.identifier:'');var _b=document.getElementById('mediaCoverBox');var _fc=document.getElementById('fpCoverImg');if(_yid){if(_b)_b.style.display='none';if(_fc)_fc.style.display='none';if(!ttVid){ttVid=document.createElement('video');ttVid.id='ttVideoPlayer';ttVid.setAttribute('playsinline','');ttVid.muted=true;wrap.appendChild(ttVid);}ttVid.style.cssText='position:relative;z-index:99;width:100%;height:260px;background:#000;border-radius:14px;display:block';var _r='/api/yt-stream?id='+_yid;if(lastVideoId!==_r){lastVideoId=_r;ttVid.src=_r;ttVid.load();ttVid.play().catch(()=>{});}}else{if(ttVid){ttVid.pause();ttVid.style.display='none';var _fc=document.getElementById('fpCoverImg');if(_fc)_fc.style.display='block';}if(!_b){_b=document.createElement('div');_b.id='mediaCoverBox';wrap.appendChild(_b);}wrap.style.minHeight='250px';_b.style.cssText='position:relative;z-index:99;width:100%;height:250px;display:flex;align-items:center;justify-content:center;background:#181a24;border-radius:14px';_b.innerHTML=cover?'<img src="'+cover+'" style="width:185px;height:185px;object-fit:cover;border-radius:14px">':'<span style="color:#888">Audio Room</span>';}return;}}
+  const fpImg = document.getElementById('fpCoverImg');
+  const oldBox = document.getElementById('mediaCoverBox');
+  if (oldBox) oldBox.remove();
+
+  const rawCheck = `${cur?.uri || ''} ${cur?.identifier || ''} ${cur?.pluginInfo?.videoUrl || ''}`;
+  const isTTCheck = !!(cur && (cur.isTikTok || /tiktok|tikwm|tt_/i.test(rawCheck)));
+
+  if (wrap && cur && !isTTCheck) {
+    if (ttVid) { try { ttVid.pause(); } catch(e){} ttVid.style.display = 'none'; }
+    const mYt = rawCheck.match(/(?:v=|be\/|embed\/)([a-zA-Z0-9_-]{11})/);
+    const yid = mYt ? mYt[1] : (/^[a-zA-Z0-9_-]{11}$/.test(cur.identifier || '') && !/spotify/i.test(rawCheck) ? cur.identifier : '');
+    if (yid && ytBox) {
+      if (fpImg) fpImg.style.display = 'none';
+      ytBox.style.cssText = 'width:100%;height:100%;display:block;position:relative;z-index:20';
+      const embedUrl = `https://youtube-nocookie.com{yid}?autoplay=1&mute=1&playsinline=1&rel=0&controls=1`;
+      if (lastVideoId !== embedUrl) {
+        lastVideoId = embedUrl;
+        ytBox.innerHTML = `<iframe src="${embedUrl}" style="width:100%;height:100%;border:0;border-radius:14px" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+      }
+    } else {
+      lastVideoId = '';
+      if (ytBox) { ytBox.innerHTML = ''; ytBox.style.display = 'none'; }
+      if (fpImg) {
+        fpImg.src = cover;
+        fpImg.style.display = 'block';
+      }
+    }
+  } else if (!cur) {
+    lastVideoId = '';
+    if (ttVid) { try { ttVid.pause(); } catch(e){} ttVid.style.display = 'none'; }
+    if (ytBox) { ytBox.innerHTML = ''; ytBox.style.display = 'none'; }
+    if (fpImg) { fpImg.src = cover; fpImg.style.display = 'block'; }
+  }
 
   const rawStr = `${cur?.uri || ''} ${cur?.identifier || ''} ${cur?.pluginInfo?.videoUrl || ''}`;
   const mFile = rawStr.match(/(\/api\/tiktok-file\/tt_[a-zA-Z0-9_-]+\.mp4)/);
