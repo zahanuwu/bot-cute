@@ -1,3 +1,28 @@
+
+const _guildIconCache = new Map();
+async function fetchGuildIconUrl(gid) {
+  if (!gid) return '';
+  const cached = _guildIconCache.get(gid);
+  if (cached && Date.now() - cached.ts < 600000) return cached.url;
+  try {
+    const token = process.env.DISCORD_TOKEN || process.env.TOKEN || '';
+    if (!token) return '';
+    const r = await fetch(`https://discord.com{gid}`, {
+      headers: { Authorization: `Bot ${token}` }
+    });
+    if (r.ok) {
+      const g = await r.json();
+      if (g && g.icon) {
+        const ext = g.icon.startsWith('a_') ? 'gif' : 'png';
+        const url = `https://discordapp.com{gid}/${g.icon}.${ext}?size=512`;
+        _guildIconCache.set(gid, { url, ts: Date.now() });
+        return url;
+      }
+    }
+  } catch (e) {}
+  return '';
+}
+
 const express = require('express');
 const http = require('http');
 const path = require('path');
@@ -16,9 +41,7 @@ function startWebServer(client) {
       const cid = req.query.channelId;
       const ch = cid ? (client.channels.cache.get(cid) || await client.channels.fetch(cid).catch(() => null)) : null;
       const g = (ch && ch.guild) || client.guilds.cache.first();
-      const gObj = guildId && client && client.guilds ? client.guilds.cache.get(guildId) : null;
-    const guildIcon = gObj && gObj.iconURL ? gObj.iconURL({ extension: 'png', size: 512 }) : (client && client.user ? client.user.displayAvatarURL({ extension: 'png', size: 512 }) : '');
-    res.json({ guildIcon, url: g ? g.iconURL({ extension: "png", size: 256 }) : null });
+      res.json({ url: g ? g.iconURL({ extension: "png", size: 256 }) : null });
     } catch (e) { res.json({ url: null }); }
   });
   app.post("/api/token", async (req, res) => {
