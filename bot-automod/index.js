@@ -400,12 +400,24 @@ client.on("interactionCreate", async (interaction) => {
 
   if (sub === "add") {
     const banned = interaction.options.getString("banned", true).trim().toLowerCase();
-    const allowed = interaction.options.getString("allowed", true).trim();
+    const allowedRaw = interaction.options.getString("allowed", true).trim();
+    const newItems = splitWordItems(allowedRaw);
+
     const existing = keywords.rules.find((r) => r.banned === banned);
-    if (existing) existing.allowed = allowed;
-    else keywords.rules.push({ banned, allowed, aliases: [] });
+    let finalAllowed = newItems;
+    if (existing) {
+      const oldItems = splitWordItems(existing.allowed);
+      finalAllowed = Array.from(new Set([...oldItems, ...newItems]));
+      existing.allowed = finalAllowed;
+    } else {
+      keywords.rules.push({ banned, allowed: finalAllowed, aliases: [] });
+    }
+
     saveKeywords();
-    return interaction.reply({ content: `Đã lưu \`${banned}\` → \`${allowed}\`.`, flags: MessageFlags.Ephemeral });
+    return interaction.reply({
+      content: `Đã lưu \`${banned}\` → \`${finalAllowed.join(", ")}\`.`,
+      flags: MessageFlags.Ephemeral
+    });
   }
   if (sub === "remove") {
     const banned = interaction.options.getString("banned", true).trim().toLowerCase();
