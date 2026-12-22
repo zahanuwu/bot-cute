@@ -1,4 +1,3 @@
-let fpPauseLockUntil = 0;
 const socket = io();
 let currentChannelId = null;
 let currentUser = { id: 'guest', name: 'Thành viên', avatar: 'https://discordapp.com' };
@@ -27,7 +26,7 @@ function renderTrackList(boxId, list, isSearch) {
       ${isSearch ? `<button class="btn-icon btn-accent" onclick='playTrack(${JSON.stringify(t.uri || t.title)})'>+</button>` : `<button class="btn-icon" onclick="sendControl('remove', { index: ${i} })">✕</button>`}
     </div>`).join('');
 }
-function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
+function updateUI(s) {
   if (!s) return;
   const st = JSON.stringify(s); if (st === lastStateStr) return; lastStateStr = st;
   const members = s.listeners || [];
@@ -49,53 +48,7 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
   const likes = s.playlists?.likedSongs || [];
   document.getElementById('likedCount').textContent = `${likes.length} bài`;
   renderTrackList('likedList', likes, false);
-  const ytBox = document.getElementById('ytPlayer');
-  const wrap = document.querySelector('#fullPlayer .video-wrap') || (ytBox && ytBox.parentElement);
-  let ttVid = document.getElementById('ttVideoPlayer');
-  const rawStr = `${cur?.uri || ''} ${cur?.identifier || ''} ${cur?.pluginInfo?.videoUrl || ''}`;
-  const mFile = rawStr.match(/(\/api\/tiktok-file\/tt_[a-zA-Z0-9_-]+\.mp4)/);
-  const isTT = !!(cur && (cur.isTikTok || mFile || /tiktok|tikwm/i.test(rawStr)));
-
-  if (isTT && cur) {
-    if (wrap) {
-      wrap.querySelectorAll('iframe, #ytPlayer').forEach(el => { el.style.display = 'none'; });
-    }
-    if (ytPlayer?.pauseVideo) try { ytPlayer.pauseVideo(); } catch (e) {}
-    if (!ttVid && wrap) {
-      ttVid = document.createElement('video');
-      ttVid.id = 'ttVideoPlayer';
-      ttVid.setAttribute('playsinline', '');
-      ttVid.setAttribute('webkit-playsinline', '');
-      ttVid.muted = true;
-      ttVid.autoplay = true;
-      ttVid.loop = false;
-      ttVid.preload = 'auto';
-      ttVid.style.cssText = 'position:relative;z-index:20;width:100%;height:100%;max-height:60vh;object-fit:contain;background:#000;border-radius:14px;display:block;';
-      wrap.appendChild(ttVid);
-    }
-    if (ttVid) {
-      ttVid.controls = false;
-      ttVid.removeAttribute('controls');
-      ttVid.style.display = 'block';
-      const streamSrc = mFile ? mFile[1] : `/api/tiktok-stream?url=${encodeURIComponent(cur.uri || '')}`;
-      if (lastVideoId !== streamSrc) {
-        lastVideoId = streamSrc;
-        ttVid.src = streamSrc;
-        ttVid.load();
-        ttVid.play().catch(() => {});
-      }
-    }
-  } else {
-    if (ttVid) { try { ttVid.pause(); } catch (e) {} ttVid.style.display = 'none'; }
-    if (wrap) {
-      wrap.querySelectorAll('iframe, #ytPlayer').forEach(el => { el.style.display = 'block'; });
-    }
-    if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) {
-      lastVideoId = cur.identifier;
-      ytPlayer.loadVideoById(cur.identifier);
-      ytPlayer.mute();
-    }
-  }
+  if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) { lastVideoId = cur.identifier; ytPlayer.loadVideoById(cur.identifier); ytPlayer.mute(); }
 }
 async function syncRoom() {
   if (!currentChannelId) return;
@@ -135,7 +88,7 @@ socket.on('syncPlayer', (t) => { lastStateStr = ''; updateUI({ current: t }); })
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('pointerup', () => switchTab(btn.dataset.tab));
 });
-if(false)document.addEventListener('pointerup', (e) => {
+document.addEventListener('pointerup', (e) => {
   const el = e.target.closest('[onclick]');
   if (el && el.getAttribute('onclick')) {
     try { new Function(el.getAttribute('onclick')).call(el); } catch (err) {}
@@ -263,12 +216,12 @@ setInterval(async () => {
   } catch (e) {}
 }, 800);
 
-// === CLEAN SYNC & NO-LOOP FIX ===
+// === CLEAN FIX: VIDEO TIKTOK & SYNC PAUSE/STOP ===
 (function() {
-  let userPaused = false;
-  let lastTap = 0;
+  let isPaused = false;
+  let lastToggle = 0;
 
-  function syncIcons(paused) {
+  function updatePauseUI(paused) {
     const ic = paused ? "\u25b6" : "\u23f8";
     ["fpPauseBtn", "miniPauseBtn"].forEach(id => {
       const b = document.getElementById(id);
@@ -276,11 +229,11 @@ setInterval(async () => {
     });
   }
 
-  function applyMediaState(paused, clearMedia) {
-    const v = document.getElementById("ttVideoPlayer");
+  function controlVideo(paused, stopAll) {
+    const v = document.getElementById("ttVideoPlayer") || document.querySelector("#ytPlayer video, video");
     if (v) {
       v.loop = false;
-      if (clearMedia) {
+      if (stopAll) {
         v.pause();
         v.removeAttribute("src");
         v.load();
@@ -292,44 +245,45 @@ setInterval(async () => {
     }
     if (window.ytPlayer && typeof window.ytPlayer.pauseVideo === "function") {
       try {
-        if (clearMedia || paused) window.ytPlayer.pauseVideo();
+        if (stopAll || paused) window.ytPlayer.pauseVideo();
         else window.ytPlayer.playVideo();
       } catch (e) {}
     }
   }
 
-  document.addEventListener("pointerup", (e) => {
-    const pauseEl = e.target.closest("#fpPauseBtn, #miniPauseBtn");
-    if (pauseEl) {
-      if (Date.now() - lastTap < 450) return;
-      lastTap = Date.now();
-      userPaused = !userPaused;
-      syncIcons(userPaused);
-      applyMediaState(userPaused, false);
-      return;
+  // Ghi đè nhẹ sendControl gốc để bắt đúng lệnh togglePause và stop
+  const origSendControl = window.sendControl;
+  window.sendControl = async function(action, payload) {
+    if (action === "togglePause") {
+      if (Date.now() - lastToggle < 400) return;
+      lastToggle = Date.now();
+      isPaused = !isPaused;
+      updatePauseUI(isPaused);
+      controlVideo(isPaused, false);
+    } else if (action === "stop") {
+      isPaused = true;
+      updatePauseUI(true);
+      controlVideo(true, true);
+    } else if (action === "playTrack" || action === "skip" || action === "prev") {
+      isPaused = false;
+      updatePauseUI(false);
     }
-    const stopEl = e.target.closest("button");
-    if (stopEl && (stopEl.getAttribute("onclick") || "").includes("stop")) {
-      if (Date.now() - lastTap < 450) return;
-      lastTap = Date.now();
-      userPaused = true;
-      syncIcons(true);
-      applyMediaState(true, true);
+    if (typeof origSendControl === "function") {
+      return origSendControl.apply(this, arguments);
     }
-  }, true);
+  };
 
   setInterval(() => {
-    const v = document.getElementById("ttVideoPlayer");
+    const cur = window._roomState && window._roomState.current;
+    const v = document.getElementById("ttVideoPlayer") || document.querySelector("#ytPlayer video, video");
     if (v) v.loop = false;
-    const title = document.getElementById("fpTitle")?.textContent || "";
-    const noTrack = title.includes("Ch\u01b0a c\u00f3 b\u00e0i h\u00e1t");
-    if (noTrack) {
-      userPaused = true;
-      syncIcons(true);
-      applyMediaState(true, true);
+    if (!cur) {
+      isPaused = true;
+      updatePauseUI(true);
+      controlVideo(true, true);
     } else {
-      syncIcons(userPaused);
-      applyMediaState(userPaused, false);
+      updatePauseUI(isPaused);
+      controlVideo(isPaused, false);
     }
   }, 400);
 })();
