@@ -605,8 +605,21 @@ setInterval(async () => {
         }
       };
 
-      gestureLayer.onclick = (e) => { e.stopPropagation(); handleTap(e.clientX); };
-      overlay.onclick = (e) => { if (e.target === overlay) { e.stopPropagation(); handleTap(e.clientX); } };
+      gestureLayer.style.zIndex = '9998';
+      overlay.style.zIndex = '9999';
+      const bindTap = (el) => {
+        if (!el || el.dataset.tapBound) return;
+        el.dataset.tapBound = '1';
+        el.addEventListener('click', (e) => {
+          if (e.target && e.target.tagName === 'BUTTON') return;
+          e.stopPropagation();
+          handleTap(e.clientX || (wrap.getBoundingClientRect().left + wrap.getBoundingClientRect().width / 2));
+        }, true);
+      };
+      bindTap(gestureLayer);
+      bindTap(overlay);
+      bindTap(v);
+      bindTap(wrap);
     }
 
     const ov = document.getElementById('ytTouchOverlay');
