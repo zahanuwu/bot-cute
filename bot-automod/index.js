@@ -1,4 +1,6 @@
-require("dotenv").config();
+try {
+  require("dotenv").config();
+} catch (_) {}
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
