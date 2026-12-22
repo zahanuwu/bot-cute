@@ -662,3 +662,59 @@ setInterval(async () => {
     });
   }, 500);
 })();
+
+
+(function upgradeFullscreenAndPreload() {
+  let isFs = false, origParent = null, origNext = null, preloadedUrl = '';
+
+  const toggleRealFullscreen = () => {
+    const vid = document.getElementById('ttVideoPlayer');
+    const wrap = vid ? vid.parentElement : null;
+    if (!vid || !wrap) return;
+    isFs = !isFs;
+    const btn = document.getElementById('ytCenterFs');
+    if (isFs) {
+      origParent = wrap.parentElement;
+      origNext = wrap.nextSibling;
+      wrap.dataset.prevCss = wrap.getAttribute('style') || '';
+      document.body.appendChild(wrap);
+      wrap.style.cssText = 'position:fixed !important;top:0 !important;left:0 !important;width:100vw !important;height:100vh !important;max-width:none !important;max-height:none !important;z-index:2147483647 !important;background:#000 !important;border-radius:0 !important;margin:0 !important;padding:0 !important;display:flex !important;align-items:center !important;justify-content:center !important;';
+      vid.style.width = '100vw';
+      vid.style.height = '100vh';
+      vid.style.maxHeight = '100vh';
+      vid.style.objectFit = 'contain';
+      if (btn) btn.textContent = '\u2715';
+    } else {
+      if (origParent) {
+        if (origNext) origParent.insertBefore(wrap, origNext);
+        else origParent.appendChild(wrap);
+      }
+      wrap.setAttribute('style', wrap.dataset.prevCss || 'position:relative;');
+      vid.style.width = '100%';
+      vid.style.height = '100%';
+      vid.style.maxHeight = '';
+      if (btn) btn.textContent = '\u26f6';
+    }
+  };
+
+  setInterval(() => {
+    // 1. Gắn lại hành động bung kín 100% màn hình cho nút Toàn màn hình
+    const fsBtn = document.getElementById('ytCenterFs');
+    if (fsBtn && !fsBtn.dataset.fsUpgraded) {
+      fsBtn.dataset.fsUpgraded = '1';
+      fsBtn.onclick = null;
+      fsBtn.addEventListener('pointerup', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleRealFullscreen();
+      }, true);
+    }
+
+    // 2. Tự động tải trước bài kế tiếp trong hàng đợi để khi chuyển bài lên hình ngay 0 giây
+    const q = window._roomState && window._roomState.queue;
+    if (Array.isArray(q) && q.length > 0 && q[0] && q[0].url && q[0].url !== preloadedUrl) {
+      preloadedUrl = q[0].url;
+      fetch('/api/yt-stream?url=' + encodeURIComponent(preloadedUrl), { method: 'HEAD' }).catch(() => {});
+    }
+  }, 600);
+})();
