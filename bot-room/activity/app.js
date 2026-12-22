@@ -14,7 +14,7 @@ function switchTab(tab) {
   document.getElementById('tab-' + tab)?.classList.add('active');
   document.querySelector(`.nav-btn[data-tab="${tab}"]`)?.classList.add('active');
 }
-function openFullPlayer() { document.getElementById('fullPlayer')?.classList.add('open'); }
+function openFullPlayer() { document.getElementById('fullPlayer')?.classList.add('open'); lastStateStr=''; if(window._roomState) updateUI(window._roomState); }
 function closeFullPlayer() { document.getElementById('fullPlayer')?.classList.remove('open'); }
 function renderTrackList(boxId, list, isSearch) {
   const box = document.getElementById(boxId);
