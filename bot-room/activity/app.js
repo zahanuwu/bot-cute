@@ -263,110 +263,73 @@ setInterval(async () => {
   } catch (e) {}
 }, 800);
 
-// === FIX DONG BO VIDEO & NUT BAM ===
+// === CLEAN SYNC & NO-LOOP FIX ===
 (function() {
-  let manualPause = null;
-  let lockUntil = 0;
+  let userPaused = false;
+  let lastTap = 0;
 
-  function setIcons(paused) {
+  function syncIcons(paused) {
     const ic = paused ? "\u25b6" : "\u23f8";
     ["fpPauseBtn", "miniPauseBtn"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = ic;
+      const b = document.getElementById(id);
+      if (b && b.textContent.trim() !== ic) b.textContent = ic;
     });
   }
 
-  function controlMedia(paused, stopAll) {
+  function applyMediaState(paused, clearMedia) {
     const v = document.getElementById("ttVideoPlayer");
     if (v) {
       v.loop = false;
-      if (stopAll) {
+      if (clearMedia) {
         v.pause();
         v.removeAttribute("src");
         v.load();
-        v.style.display = "none";
       } else if (paused) {
-        v.pause();
-      } else if (!v.ended && v.src) {
+        if (!v.paused) v.pause();
+      } else if (v.src && !v.ended && v.paused) {
         v.play().catch(() => {});
       }
     }
-    if (window.ytPlayer) {
+    if (window.ytPlayer && typeof window.ytPlayer.pauseVideo === "function") {
       try {
-        if (stopAll || paused) window.ytPlayer.pauseVideo();
+        if (clearMedia || paused) window.ytPlayer.pauseVideo();
         else window.ytPlayer.playVideo();
       } catch (e) {}
     }
   }
 
-  document.addEventListener("click", (e) => {
-    const pBtn = e.target.closest("#fpPauseBtn, #miniPauseBtn");
-    if (pBtn) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      const v = document.getElementById("ttVideoPlayer");
-      const currentlyPaused = v ? v.paused : (pBtn.textContent.trim() === "\u25b6");
-      manualPause = !currentlyPaused;
-      lockUntil = Date.now() + 2500;
-      setIcons(manualPause);
-      controlMedia(manualPause, false);
-      if (typeof sendControl === "function") sendControl("togglePause");
+  document.addEventListener("pointerup", (e) => {
+    const pauseEl = e.target.closest("#fpPauseBtn, #miniPauseBtn");
+    if (pauseEl) {
+      if (Date.now() - lastTap < 450) return;
+      lastTap = Date.now();
+      userPaused = !userPaused;
+      syncIcons(userPaused);
+      applyMediaState(userPaused, false);
       return;
     }
-    const sBtn = e.target.closest("button[onclick*='stop']");
-    if (sBtn) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      manualPause = true;
-      lockUntil = Date.now() + 3000;
-      setIcons(true);
-      controlMedia(true, true);
-      if (typeof sendControl === "function") sendControl("stop");
-      if (typeof closeFullPlayer === "function") closeFullPlayer();
+    const stopEl = e.target.closest("button");
+    if (stopEl && (stopEl.getAttribute("onclick") || "").includes("stop")) {
+      if (Date.now() - lastTap < 450) return;
+      lastTap = Date.now();
+      userPaused = true;
+      syncIcons(true);
+      applyMediaState(true, true);
     }
   }, true);
 
   setInterval(() => {
-    const st = window._roomState;
-    const cur = st && st.current;
-    if (!cur) {
-      manualPause = true;
-      setIcons(true);
-      controlMedia(true, true);
-      return;
+    const v = document.getElementById("ttVideoPlayer");
+    if (v) v.loop = false;
+    const title = document.getElementById("fpTitle")?.textContent || "";
+    const noTrack = title.includes("Ch\u01b0a c\u00f3 b\u00e0i h\u00e1t");
+    if (noTrack) {
+      userPaused = true;
+      syncIcons(true);
+      applyMediaState(true, true);
+    } else {
+      syncIcons(userPaused);
+      applyMediaState(userPaused, false);
     }
-    if (Date.now() > lockUntil && typeof cur.paused === "boolean") {
-      manualPause = cur.paused;
-    }
-    const isPaused = manualPause !== null ? manualPause : !!cur.paused;
-    setIcons(isPaused);
-    controlMedia(isPaused, false);
-  }, 300);
-})();
-
-
-// === FIX CHONG BAM DUP POINTERUP ===
-(function() {
-  let lastCmdAt = 0;
-  ["fpPauseBtn", "miniPauseBtn"].forEach(id => {
-    const b = document.getElementById(id);
-    if (b) b.removeAttribute("onclick");
-  });
-  ["pointerup", "touchend", "click"].forEach(ev => {
-    document.addEventListener(ev, (e) => {
-      const b = e.target.closest("#fpPauseBtn, #miniPauseBtn, button[onclick*='stop']");
-      if (!b) return;
-      b.removeAttribute("onclick");
-      if (ev !== "click") {
-        e.stopImmediatePropagation();
-        return;
-      }
-      if (Date.now() - lastCmdAt < 600) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        return;
-      }
-      lastCmdAt = Date.now();
-    }, true);
-  });
+  }, 400);
 })();
