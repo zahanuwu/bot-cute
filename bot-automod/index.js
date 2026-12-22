@@ -1,0 +1,426 @@
+import "dotenv/config";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import {
+  Client,
+  GatewayIntentBits,
+  EmbedBuilder,
+  SlashCommandBuilder,
+  REST,
+  Routes,
+  PermissionFlagsBits,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ChannelSelectMenuBuilder,
+  RoleSelectMenuBuilder,
+  ChannelType
+} from "discord.js";
+import { findKeywordMatch } from "./detector.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const configPath = path.join(__dirname, "config.json");
+const keywordsPath = path.join(__dirname, "keywords.json");
+
+const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+let keywords = JSON.parse(fs.readFileSync(keywordsPath, "utf8"));
+
+const strikeMap = new Map();
+
+function saveJsonWithBackup(filePath, prefix, data) {
+  const backupDir = path.join(__dirname, "backups");
+  fs.mkdirSync(backupDir, { recursive: true });
+  const serialized = JSON.stringify(data, null, 2);
+  fs.writeFileSync(path.join(backupDir, `${prefix}-${Date.now()}.json`), serialized);
+  fs.writeFileSync(filePath, serialized);
+}
+
+function saveConfig() {
+  saveJsonWithBackup(configPath, "config", config);
+}
+
+function saveKeywords() {
+  saveJsonWithBackup(keywordsPath, "keywords", keywords);
+}
+
+function getStrike(userId) {
+  const windowMs = (config.escalation?.windowMinutes || 30) * 60 * 1000;
+  const now = Date.now();
+  const prev = strikeMap.get(userId);
+  const count = prev && now - prev.lastAt <= windowMs ? prev.count + 1 : 1;
+  strikeMap.set(userId, { count, lastAt: now });
+  return count;
+}
+
+function buildGainEmbed({ bannedWord, allowedWord, strike }) {
+  const color =
+    strike >= 3
+      ? config.embedColors.warn3
+      : strike === 2
+        ? config.embedColors.warn2
+        : config.embedColors.warn1;
+
+  return new EmbedBuilder()
+    .setColor(color)
+    .setDescription(
+      [
+        `<a:mochi:1584958514869313566>・**THÔNG BÁO TỪ KHÓA**`,
+        `Từ bạn vừa sử dụng hiện **không được phép** xuất hiện trong server G&I`,
+        `✘ **Từ bị cấm:** \`${bannedWord}\``,
+        `♡ **Từ được phép:** \`${allowedWord}\``,
+        `Vui lòng sử dụng từ thay thế khác để tiếp tục trò chuyện nhé<a:gi_tim_xoay:1584971937896071390>`
+      ].join("\n")
+    )
+    .setFooter({ text: `${config.brandName} • Lần vi phạm: ${strike}` });
+}
+
+function buildPanelPayload() {
+  const logCh = config.logChannelId ? `<#${config.logChannelId}>` : "Chưa đặt";
+  const bypassChs = config.bypass?.channelIds?.length
+    ? config.bypass.channelIds.map((id) => `<#${id}>`).join(", ")
+    : "Chưa đặt";
+  const bypassRoles = config.bypass?.roleIds?.length
+    ? config.bypass.roleIds.map((id) => `<@&${id}>`).join(", ")
+    : "Chưa đặt";
+
+  const embed = new EmbedBuilder()
+    .setColor(config.embedColors.warn1)
+    .setTitle("⚙️ BẢNG CÀI ĐẶT • GAIN & I AUTOMOD")
+    .setDescription(
+      "Chọn kênh, role bypass và bật/tắt tính năng bên dưới. Mọi thay đổi sẽ **tự động lưu vào `config.json`**."
+    )
+    .addFields(
+      { name: "🧾 Kênh Log từ khóa", value: logCh, inline: false },
+      { name: "📢 Kênh Bypass (bỏ qua lọc)", value: bypassChs, inline: false },
+      { name: "🛡️ Role Bypass (bỏ qua lọc)", value: bypassRoles, inline: false },
+      {
+        name: "🔧 Công tắc hiện tại",
+        value: [
+          `• Check sửa tin nhắn: **${config.toggles.checkMessageUpdate ? "BẬT" : "TẮT"}**`,
+          `• Hook AutoMod đỏ: **${config.toggles.checkAutoModExecution ? "BẬT" : "TẮT"}**`,
+          `• Reply embed trong kênh: **${config.delivery.replyInChannel ? "BẬT" : "TẮT"}**`
+        ].join("\n"),
+        inline: false
+      }
+    )
+    .setFooter({ text: `${config.brandName} • Auto-save config.json` });
+
+  const rowLog = new ActionRowBuilder().addComponents(
+    new ChannelSelectMenuBuilder()
+      .setCustomId("am_set_log_channel")
+      .setPlaceholder("Chọn kênh Log từ khóa (#bot-logs)")
+      .setChannelTypes(ChannelType.GuildText)
+      .setMinValues(1)
+      .setMaxValues(1)
+  );
+
+  const rowBypassCh = new ActionRowBuilder().addComponents(
+    new ChannelSelectMenuBuilder()
+      .setCustomId("am_set_bypass_channels")
+      .setPlaceholder("Chọn các kênh Bypass (bỏ qua lọc)")
+      .setChannelTypes(ChannelType.GuildText)
+      .setMinValues(0)
+      .setMaxValues(10)
+  );
+
+  const rowBypassRole = new ActionRowBuilder().addComponents(
+    new RoleSelectMenuBuilder()
+      .setCustomId("am_set_bypass_roles")
+      .setPlaceholder("Chọn các Role Bypass (bỏ qua lọc)")
+      .setMinValues(0)
+      .setMaxValues(10)
+  );
+
+  const rowButtons = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("am_toggle_update")
+      .setLabel(`Sửa tin: ${config.toggles.checkMessageUpdate ? "BẬT" : "TẮT"}`)
+      .setStyle(config.toggles.checkMessageUpdate ? ButtonStyle.Success : ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId("am_toggle_automod")
+      .setLabel(`AutoMod đỏ: ${config.toggles.checkAutoModExecution ? "BẬT" : "TẮT"}`)
+      .setStyle(config.toggles.checkAutoModExecution ? ButtonStyle.Success : ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId("am_toggle_reply")
+      .setLabel(`Reply embed: ${config.delivery.replyInChannel ? "BẬT" : "TẮT"}`)
+      .setStyle(config.delivery.replyInChannel ? ButtonStyle.Success : ButtonStyle.Secondary)
+  );
+
+  return { embeds: [embed], components: [rowLog, rowBypassCh, rowBypassRole, rowButtons] };
+}
+
+function isBypassed(member, channelId) {
+  if (config.bypass?.channelIds?.includes(channelId)) return true;
+  if (!member) return false;
+  if (member.permissions?.has(PermissionFlagsBits.Administrator)) return true;
+  return (config.bypass?.roleIds || []).some((rId) => member.roles?.cache?.has(rId));
+}
+
+async function applyEscalation(member, strike) {
+  if (!member?.moderatable) return;
+  if (strike === 2 && config.escalation?.warn2TimeoutSec) {
+    await member
+      .timeout(config.escalation.warn2TimeoutSec * 1000, "Vi phạm từ khóa lần 2")
+      .catch(() => {});
+  } else if (strike >= 3 && config.escalation?.warn3TimeoutSec) {
+    await member
+      .timeout(config.escalation.warn3TimeoutSec * 1000, "Vi phạm từ khóa lần 3+")
+      .catch(() => {});
+  }
+}
+
+async function handleViolation({ guild, channel, author, member, content, source }) {
+  if (!guild || !author || author.bot) return;
+  if (isBypassed(member, channel?.id)) return;
+
+  const match = findKeywordMatch(content, keywords);
+  if (!match && source !== "automod") return;
+
+  const bannedWord = match?.banned_word || content || "không xác định";
+  const allowedWord = match?.allowed_word || "viết tắt / lách hợp lệ";
+  const strike = getStrike(author.id);
+
+  await applyEscalation(member, strike);
+
+  const embed = buildGainEmbed({ bannedWord, allowedWord, strike });
+
+  if (config.delivery?.replyInChannel && channel?.send) {
+    const sent = await channel
+      .send({ content: `<@${author.id}>`, embeds: [embed] })
+      .catch(() => null);
+    const ttl = (config.delivery?.autoDeleteEmbedSec || 0) * 1000;
+    if (sent && ttl > 0) {
+      setTimeout(() => sent.delete().catch(() => {}), ttl);
+    }
+  }
+
+  const logChannelId = config.logChannelId || process.env.KEYWORD_LOG_CHANNEL_ID;
+  if (logChannelId) {
+    const logCh = await guild.channels.fetch(logChannelId).catch(() => null);
+    if (logCh?.isTextBased()) {
+      await logCh
+        .send({
+          content: `🧾 **Keyword Log (${source})** • User: <@${author.id}> (\`${author.id}\`) • Kênh: <#${channel?.id}> • Mức: **${strike}** • Từ: \`${bannedWord}\``
+        })
+        .catch(() => {});
+    }
+  }
+}
+
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+    GatewayIntentBits.AutoModerationExecution
+  ]
+});
+
+const commands = [
+  new SlashCommandBuilder()
+    .setName("automod-panel")
+    .setDescription("Mở bảng Embed cài đặt kênh & công tắc AutoMod (tự lưu)")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+  new SlashCommandBuilder()
+    .setName("keyword")
+    .setDescription("Quản lý bộ lọc từ khóa Gain & I")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addSubcommand((s) =>
+      s
+        .setName("add")
+        .setDescription("Thêm cặp từ cấm - từ được phép")
+        .addStringOption((o) => o.setName("banned").setDescription("Từ cấm").setRequired(true))
+        .addStringOption((o) => o.setName("allowed").setDescription("Từ được phép").setRequired(true))
+    )
+    .addSubcommand((s) =>
+      s
+        .setName("remove")
+        .setDescription("Xóa từ cấm")
+        .addStringOption((o) => o.setName("banned").setDescription("Từ cấm").setRequired(true))
+    )
+    .addSubcommand((s) => s.setName("list").setDescription("Xem danh sách từ khóa"))
+    .addSubcommand((s) =>
+      s.setName("sync-automod").setDescription("Đồng bộ danh sách từ cấm lên Discord AutoMod")
+    )
+];
+
+client.once("ready", async () => {
+  const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
+  if (process.env.CLIENT_ID && process.env.GUILD_ID) {
+    await rest
+      .put(Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID), {
+        body: commands.map((c) => c.toJSON())
+      })
+      .catch((err) => console.error("Register slash error:", err));
+  }
+  console.log(`[bot-automod] Online: ${client.user.tag}`);
+});
+
+client.on("messageCreate", async (message) => {
+  if (!message.guild || message.author?.bot) return;
+  const match = findKeywordMatch(message.content, keywords);
+  if (!match) return;
+
+  if (config.delivery?.deleteOriginalIfPresent) {
+    await message.delete().catch(() => {});
+  }
+
+  await handleViolation({
+    guild: message.guild,
+    channel: message.channel,
+    author: message.author,
+    member: message.member,
+    content: message.content,
+    source: "messageCreate"
+  });
+});
+
+client.on("messageUpdate", async (_oldMsg, newMsg) => {
+  if (!config.toggles?.checkMessageUpdate) return;
+  if (!newMsg.guild || newMsg.author?.bot) return;
+  const content = newMsg.content || (await newMsg.fetch().catch(() => null))?.content;
+  if (!content) return;
+
+  const match = findKeywordMatch(content, keywords);
+  if (!match) return;
+
+  if (config.delivery?.deleteOriginalIfPresent) {
+    await newMsg.delete().catch(() => {});
+  }
+
+  await handleViolation({
+    guild: newMsg.guild,
+    channel: newMsg.channel,
+    author: newMsg.author,
+    member: newMsg.member,
+    content,
+    source: "messageUpdate"
+  });
+});
+
+client.on("autoModerationActionExecution", async (execution) => {
+  if (!config.toggles?.checkAutoModExecution) return;
+  const guild = execution.guild;
+  if (!guild) return;
+
+  const member = await guild.members.fetch(execution.userId).catch(() => null);
+  const channel = execution.channelId
+    ? await guild.channels.fetch(execution.channelId).catch(() => null)
+    : null;
+
+  await handleViolation({
+    guild,
+    channel,
+    author: member?.user || { id: execution.userId, bot: false },
+    member,
+    content: execution.content || execution.matchedContent || "",
+    source: "automod"
+  });
+});
+
+client.on("interactionCreate", async (interaction) => {
+  if (interaction.isChatInputCommand() && interaction.commandName === "automod-panel") {
+    return interaction.reply({ ...buildPanelPayload(), ephemeral: true });
+  }
+
+  if (interaction.isChannelSelectMenu()) {
+    if (interaction.customId === "am_set_log_channel") {
+      config.logChannelId = interaction.values[0];
+      saveConfig();
+      return interaction.update(buildPanelPayload());
+    }
+    if (interaction.customId === "am_set_bypass_channels") {
+      config.bypass = config.bypass || { channelIds: [], roleIds: [] };
+      config.bypass.channelIds = interaction.values;
+      saveConfig();
+      return interaction.update(buildPanelPayload());
+    }
+  }
+
+  if (interaction.isRoleSelectMenu() && interaction.customId === "am_set_bypass_roles") {
+    config.bypass = config.bypass || { channelIds: [], roleIds: [] };
+    config.bypass.roleIds = interaction.values;
+    saveConfig();
+    return interaction.update(buildPanelPayload());
+  }
+
+  if (interaction.isButton()) {
+    if (interaction.customId === "am_toggle_update") {
+      config.toggles.checkMessageUpdate = !config.toggles.checkMessageUpdate;
+      saveConfig();
+      return interaction.update(buildPanelPayload());
+    }
+    if (interaction.customId === "am_toggle_automod") {
+      config.toggles.checkAutoModExecution = !config.toggles.checkAutoModExecution;
+      saveConfig();
+      return interaction.update(buildPanelPayload());
+    }
+    if (interaction.customId === "am_toggle_reply") {
+      config.delivery.replyInChannel = !config.delivery.replyInChannel;
+      saveConfig();
+      return interaction.update(buildPanelPayload());
+    }
+  }
+
+  if (!interaction.isChatInputCommand() || interaction.commandName !== "keyword") return;
+  const sub = interaction.options.getSubcommand();
+
+  if (sub === "add") {
+    const banned = interaction.options.getString("banned", true).trim().toLowerCase();
+    const allowed = interaction.options.getString("allowed", true).trim();
+    const existing = keywords.rules.find((r) => r.banned === banned);
+    if (existing) {
+      existing.allowed = allowed;
+    } else {
+      keywords.rules.push({ banned, allowed, aliases: [] });
+    }
+    saveKeywords();
+    return interaction.reply({ content: `Đã lưu \`${banned}\` → \`${allowed}\`.`, ephemeral: true });
+  }
+
+  if (sub === "remove") {
+    const banned = interaction.options.getString("banned", true).trim().toLowerCase();
+    keywords.rules = keywords.rules.filter((r) => r.banned !== banned);
+    saveKeywords();
+    return interaction.reply({ content: `Đã xóa \`${banned}\`.`, ephemeral: true });
+  }
+
+  if (sub === "list") {
+    const lines =
+      keywords.rules.map((r) => `• \`${r.banned}\` → \`${r.allowed}\``).join("\n") || "Trống";
+    return interaction.reply({ content: lines.slice(0, 1900), ephemeral: true });
+  }
+
+  if (sub === "sync-automod") {
+    const guild = interaction.guild;
+    if (!guild) return;
+    const terms = keywords.rules.flatMap((r) => [r.banned, ...(r.aliases || [])]).filter(Boolean);
+    const rules = await guild.autoModerationRules.fetch().catch(() => null);
+    const target = rules?.find((r) => r.name === "G&I Keyword Guard");
+
+    if (target) {
+      await target.edit({ triggerMetadata: { keywordFilter: terms.slice(0, 100) } });
+    } else {
+      await guild.autoModerationRules.create({
+        name: "G&I Keyword Guard",
+        eventType: 1,
+        triggerType: 4,
+        triggerMetadata: { keywordFilter: terms.slice(0, 100) },
+        actions: [
+          {
+            type: 1,
+            metadata: { customMessage: "Vui lòng viết tắt hoặc lách tên mặt hàng theo quy định G&I." }
+          }
+        ],
+        enabled: true
+      });
+    }
+    return interaction.reply({ content: `Đã đồng bộ ${terms.length} từ lên AutoMod.`, ephemeral: true });
+  }
+});
+
+process.on("uncaughtException", (err) => console.error("[bot-automod] uncaughtException:", err));
+process.on("unhandledRejection", (err) => console.error("[bot-automod] unhandledRejection:", err));
+
+client.login(process.env.DISCORD_TOKEN);
