@@ -40,8 +40,8 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function findKeywordMatch(content, keywordData) {
-  if (!content) return null;
+function findAllKeywordMatches(content, keywordData) {
+  if (!content) return [];
   const normContent = normalizeText(content);
   const compactContent = compactText(normContent);
 
@@ -49,30 +49,33 @@ function findKeywordMatch(content, keywordData) {
     compactText(normalizeText(p))
   );
   if (whitelist.some((phrase) => phrase && compactContent.includes(phrase))) {
-    return null;
+    return [];
   }
 
+  const hits = [];
   for (const rule of keywordData.rules || []) {
     const candidates = [rule.banned, ...(rule.aliases || [])].filter(Boolean);
-    for (const cand of candidates) {
+    const matched = candidates.some((cand) => {
       const normCand = normalizeText(cand);
       const compactCand = compactText(normCand);
-      if (!compactCand) continue;
+      if (!compactCand) return false;
+      const re = new RegExp(`(^|[^a-z0-9])${escapeRegex(normCand)}([^a-z0-9]|$)`, "i");
+      return re.test(normContent) || compactContent.includes(compactCand);
+    });
 
-      const wordBoundaryRegex = new RegExp(
-        `(^|[^a-z0-9])${escapeRegex(normCand)}([^a-z0-9]|$)`,
-        "i"
-      );
-      if (wordBoundaryRegex.test(normContent) || compactContent.includes(compactCand)) {
-        return {
-          banned_word: rule.banned,
-          allowed_word: rule.allowed || "viết tắt / lách hợp lệ",
-          matched_raw: cand
-        };
-      }
+    if (matched) {
+      hits.push({
+        banned_word: rule.banned,
+        allowed_word: rule.allowed || "viết tắt / lách hợp lệ"
+      });
     }
   }
-  return null;
+  return hits;
 }
 
-module.exports = { normalizeText, findKeywordMatch };
+function findKeywordMatch(content, keywordData) {
+  const hits = findAllKeywordMatches(content, keywordData);
+  return hits[0] || null;
+}
+
+module.exports = { normalizeText, findKeywordMatch, findAllKeywordMatches };
