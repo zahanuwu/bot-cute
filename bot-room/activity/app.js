@@ -314,7 +314,7 @@ setInterval(async () => {
     const v = document.getElementById('ttVideoPlayer');
     const st = window._roomState;
     if (!v || !st) return;
-    if (st.paused === true) { if (!v.paused) v.pause(); return; }
+    if (st.paused === true || window._manualPauseLock) { if (!v.paused) v.pause(); return; }
     if (v.paused && v.src && v.readyState >= 2) v.play().catch(() => {});
     if (!v.duration || !isFinite(v.duration) || typeof st.position !== 'number') return;
     const elapsed = st.paused ? 0 : (Date.now() - (window._roomStateAt || Date.now()));
@@ -366,50 +366,77 @@ setInterval(async () => {
   }, 800);
 })();
 
+// === MASTER SYNC: CHONG LECH PHA NHAC & VIDEO ===
+(function() {
+  let desiredPause = null;
+  let lockUntil = 0;
+  let lastClickTime = 0;
 
-// === AUTO-FIX SYNC VIDEO PAUSE/STOP ===
-setInterval(() => {
-  const v = document.querySelector("#ytPlayer video, video");
-  if (!v) return;
-  const btn = document.getElementById("fpPauseBtn") || document.getElementById("miniPauseBtn");
-  const isPausedUI = btn && btn.textContent.includes("▶");
-  const titleEl = document.getElementById("fpTitle") || document.getElementById("heroTitle");
-  const isStoppedUI = titleEl && titleEl.textContent.includes("Chưa có bài hát");
-  v.loop = false;
-  if (isStoppedUI) {
-    v.pause();
-    v.removeAttribute("src");
-    v.load();
-  } else if (isPausedUI && !v.paused) {
-    v.pause();
-  } else if (!isPausedUI && v.paused && !v.ended && v.readyState >= 2) {
-    v.play().catch(() => {});
+  function renderPauseIcons(paused) {
+    const ic = paused ? "\u25b6" : "\u23f8";
+    ["fpPauseBtn", "miniPauseBtn"].forEach(id => {
+      const b = document.getElementById(id);
+      if (b && b.textContent.trim() !== ic) b.textContent = ic;
+    });
   }
-}, 400);
 
-setInterval(function() {
-  var v = document.querySelector("video");
-  if (!v) return;
-  v.loop = false;
-  var t = document.getElementById("fpTitle");
-  if (t && t.textContent.indexOf("Ch") === 0 && t.textContent.indexOf("b") > 0) {
-    v.pause();
-    v.src = "";
-  }
-}, 500);
-
-setInterval(function() {
-  var v = document.getElementById("ttVideoPlayer");
-  var b = document.getElementById("fpPauseBtn");
-  var m = document.getElementById("miniPauseBtn");
-  var st = window._roomState;
-  if (st && typeof st.paused === "boolean") {
-    var ic = st.paused ? "\u25b6" : "\u23f8";
-    if (b && b.textContent.trim() !== ic) b.textContent = ic;
-    if (m && m.textContent.trim() !== ic) m.textContent = ic;
-    if (v) {
-      v.loop = false;
-      if (st.paused && !v.paused) v.pause();
+  function forceVideoState(paused) {
+    const v = document.getElementById("ttVideoPlayer");
+    if (!v) return;
+    v.loop = false;
+    if (paused) {
+      if (!v.paused) v.pause();
+    } else if (v.src && !v.ended && v.paused && v.readyState >= 2) {
+      v.play().catch(() => {});
     }
   }
-}, 250);
+
+  // Bắt duy nhất sự kiện click trên 2 nút Pause, chặn mọi sự kiện trùng lặp khác
+  ["fpPauseBtn", "miniPauseBtn"].forEach(id => {
+    const oldEl = document.getElementById(id);
+    if (!oldEl) return;
+    const cleanEl = oldEl.cloneNode(true);
+    cleanEl.removeAttribute("onclick");
+    cleanEl.style.position = "relative";
+    cleanEl.style.zIndex = "99999";
+    oldEl.parentNode.replaceChild(cleanEl, oldEl);
+  });
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("#fpPauseBtn, #miniPauseBtn");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (Date.now() - lastClickTime < 700) return;
+    lastClickTime = Date.now();
+
+    const curPaused = desiredPause !== null ? desiredPause : !!(window._roomState && window._roomState.paused);
+    desiredPause = !curPaused;
+    lockUntil = Date.now() + 3000;
+    window._manualPauseLock = desiredPause;
+
+    renderPauseIcons(desiredPause);
+    forceVideoState(desiredPause);
+    if (typeof sendControl === "function") sendControl("togglePause");
+  }, true);
+
+  setInterval(() => {
+    const st = window._roomState;
+    if (!st || !st.current) {
+      desiredPause = true;
+      window._manualPauseLock = true;
+      renderPauseIcons(true);
+      const v = document.getElementById("ttVideoPlayer");
+      if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+      return;
+    }
+    if (Date.now() > lockUntil && typeof st.paused === "boolean") {
+      desiredPause = st.paused;
+      window._manualPauseLock = st.paused;
+    }
+    const finalPaused = desiredPause !== null ? desiredPause : !!st.paused;
+    renderPauseIcons(finalPaused);
+    forceVideoState(finalPaused);
+  }, 200);
+})();
+
