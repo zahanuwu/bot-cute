@@ -437,14 +437,25 @@ setInterval(async () => {
   }, 800);
 })();
 
-// === FIX RE TIENG (MUTE VIDEO) & DONG BO DUNG VIDEO ===
+// === UNIVERSAL VIDEO PAUSE & MUTE (ALL <video> TAGS) ===
 (function() {
-  var lastSrc = "";
-  var localPause = null;
+  var isPaused = false;
   var lockUntil = 0;
-  var lastTap = 0;
+  var lastEvent = 0;
 
-  function setIcons(paused) {
+  function syncAllVideos(paused) {
+    var vids = document.querySelectorAll("video");
+    for (var i = 0; i < vids.length; i++) {
+      var v = vids[i];
+      v.muted = true;
+      v.volume = 0;
+      v.loop = false;
+      if (paused) {
+        if (!v.paused) v.pause();
+      } else if (v.src && !v.ended && v.paused && v.readyState >= 2) {
+        v.play().catch(function(){});
+      }
+    }
     var ic = paused ? "\u25b6" : "\u23f8";
     ["fpPauseBtn", "miniPauseBtn"].forEach(function(id) {
       var b = document.getElementById(id);
@@ -452,53 +463,33 @@ setInterval(async () => {
     });
   }
 
-  document.addEventListener("click", function(e) {
-    var btn = e.target.closest("#fpPauseBtn, #miniPauseBtn");
-    if (!btn) return;
-    if (Date.now() - lastTap < 500) return;
-    lastTap = Date.now();
-    var st = window._roomState;
-    var cur = localPause !== null ? localPause : !!(st && st.paused);
-    localPause = !cur;
-    lockUntil = Date.now() + 2500;
-    setIcons(localPause);
-    var v = document.getElementById("ttVideoPlayer") || document.querySelector("video");
-    if (v) {
-      v.muted = true;
-      v.volume = 0;
-      if (localPause) v.pause();
-      else if (v.src && !v.ended) v.play().catch(function(){});
-    }
-  }, true);
+  ["pointerup", "click"].forEach(function(evName) {
+    document.addEventListener(evName, function(e) {
+      var btn = e.target.closest("#fpPauseBtn, #miniPauseBtn, button");
+      if (!btn) return;
+      var txt = (btn.textContent || "").trim();
+      var onclk = btn.getAttribute("onclick") || "";
+      if (btn.id === "fpPauseBtn" || btn.id === "miniPauseBtn" || txt === "\u23f8" || txt === "\u25b6" || onclk.indexOf("togglePause") !== -1) {
+        if (Date.now() - lastEvent < 500) return;
+        lastEvent = Date.now();
+        isPaused = !isPaused;
+        lockUntil = Date.now() + 3000;
+        syncAllVideos(isPaused);
+      }
+    }, true);
+  });
 
   setInterval(function() {
-    var v = document.getElementById("ttVideoPlayer") || document.querySelector("video");
     var st = window._roomState;
-    if (v) {
-      v.muted = true;
-      v.volume = 0;
-      v.loop = false;
-      v.preload = "auto";
-      if (v.src && v.src !== lastSrc) {
-        lastSrc = v.src;
-        localPause = false;
-      }
-    }
     if (!st || !st.current) {
-      localPause = true;
-      setIcons(true);
-      if (v && v.src) { v.pause(); v.removeAttribute("src"); v.load(); }
+      isPaused = true;
+      syncAllVideos(true);
       return;
     }
     if (Date.now() > lockUntil && typeof st.paused === "boolean") {
-      localPause = st.paused;
+      isPaused = st.paused;
     }
-    var p = localPause !== null ? localPause : !!st.paused;
-    setIcons(p);
-    if (v) {
-      if (p && !v.paused) v.pause();
-      else if (!p && v.paused && v.src && !v.ended && v.readyState >= 2) v.play().catch(function(){});
-    }
-  }, 300);
+    syncAllVideos(isPaused);
+  }, 250);
 })();
 

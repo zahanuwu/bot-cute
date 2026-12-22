@@ -970,7 +970,7 @@ flags: MessageFlags.IsComponentsV2
             voiceChannelId: channel.id,
             textChannelId: channel.id,
             selfDeaf: true,
-            volume: 150
+            volume: 90
           });
         }
         if (!audioPlayer.connected) await audioPlayer.connect();
