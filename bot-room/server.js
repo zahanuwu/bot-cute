@@ -51,6 +51,7 @@ function startWebServer(client) {
     } catch (e) { res.status(404).end(); }
   });
   const fs = require('fs');
+  app.use((req, res, next) => { res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate'); res.set('Pragma', 'no-cache'); res.set('Expires', '0'); next(); });
   app.get(['/', '/index.html'], (req, res) => {
     let html = fs.readFileSync(path.join(__dirname, 'activity', 'index.html'), 'utf8');
     html = html.split('< ').join('<').split('</ ').join('</').split("'pause'").join("'togglePause'").split("'like'").join("'toggleLike'");
