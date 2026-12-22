@@ -1,8 +1,8 @@
-import "dotenv/config";
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
-import {
+require("dotenv").config();
+const fs = require("fs");
+const path = require("path");
+const http = require("http");
+const {
   Client,
   GatewayIntentBits,
   EmbedBuilder,
@@ -15,16 +15,35 @@ import {
   ButtonStyle,
   ChannelSelectMenuBuilder,
   RoleSelectMenuBuilder,
-  ChannelType
-} from "discord.js";
-import { findKeywordMatch } from "./detector.js";
+  ChannelType,
+  MessageFlags
+} = require("discord.js");
+const { findKeywordMatch } = require("./detector");
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const configPath = path.join(__dirname, "config.json");
 const keywordsPath = path.join(__dirname, "keywords.json");
 
-const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-let keywords = JSON.parse(fs.readFileSync(keywordsPath, "utf8"));
+const defaultConfig = {
+  brandName: "Gain & I",
+  logChannelId: "",
+  embedColors: { warn1: 16750266, warn2: 16733525, warn3: 13369344 },
+  delivery: { replyInChannel: true, autoDeleteEmbedSec: 12, deleteOriginalIfPresent: true },
+  escalation: { windowMinutes: 30, warn2TimeoutSec: 300, warn3TimeoutSec: 1800 },
+  bypass: { channelIds: [], roleIds: [] },
+  toggles: { checkMessageUpdate: true, checkAutoModExecution: true }
+};
+
+const defaultKeywords = {
+  whitelistPhrases: ["combo gain & i", "voucher g&i"],
+  rules: [{ banned: "youtube", allowed: "yt / ytb", aliases: ["y0utube", "y.t", "y-t", "ytb"] }]
+};
+
+const config = fs.existsSync(configPath)
+  ? { ...defaultConfig, ...JSON.parse(fs.readFileSync(configPath, "utf8")) }
+  : { ...defaultConfig };
+let keywords = fs.existsSync(keywordsPath)
+  ? { ...defaultKeywords, ...JSON.parse(fs.readFileSync(keywordsPath, "utf8")) }
+  : { ...defaultKeywords };
 
 const strikeMap = new Map();
 
@@ -65,11 +84,11 @@ function buildGainEmbed({ bannedWord, allowedWord, strike }) {
     .setColor(color)
     .setDescription(
       [
-        `<a:mochi:1584958514869313566>・**THÔNG BÁO TỪ KHÓA**`,
-        `Từ bạn vừa sử dụng hiện **không được phép** xuất hiện trong server G&I`,
+        "<a:mochi:1584958514869313566>・**THÔNG BÁO TỪ KHÓA**",
+        "Từ bạn vừa sử dụng hiện **không được phép** xuất hiện trong server G&I",
         `✘ **Từ bị cấm:** \`${bannedWord}\``,
         `♡ **Từ được phép:** \`${allowedWord}\``,
-        `Vui lòng sử dụng từ thay thế khác để tiếp tục trò chuyện nhé<a:gi_tim_xoay:1584971937896071390>`
+        "Vui lòng sử dụng từ thay thế khác để tiếp tục trò chuyện nhé<a:gi_tim_xoay:1584971937896071390>"
       ].join("\n")
     )
     .setFooter({ text: `${config.brandName} • Lần vi phạm: ${strike}` });
@@ -87,19 +106,17 @@ function buildPanelPayload() {
   const embed = new EmbedBuilder()
     .setColor(config.embedColors.warn1)
     .setTitle("⚙️ BẢNG CÀI ĐẶT • GAIN & I AUTOMOD")
-    .setDescription(
-      "Chọn kênh, role bypass và bật/tắt tính năng bên dưới. Mọi thay đổi sẽ **tự động lưu vào `config.json`**."
-    )
+    .setDescription("Chọn kênh, role bypass và bật/tắt tính năng. Mọi thay đổi tự lưu vào `config.json`.")
     .addFields(
       { name: "🧾 Kênh Log từ khóa", value: logCh, inline: false },
-      { name: "📢 Kênh Bypass (bỏ qua lọc)", value: bypassChs, inline: false },
-      { name: "🛡️ Role Bypass (bỏ qua lọc)", value: bypassRoles, inline: false },
+      { name: "📢 Kênh Bypass", value: bypassChs, inline: false },
+      { name: "🛡️ Role Bypass", value: bypassRoles, inline: false },
       {
-        name: "🔧 Công tắc hiện tại",
+        name: "🔧 Công tắc",
         value: [
           `• Check sửa tin nhắn: **${config.toggles.checkMessageUpdate ? "BẬT" : "TẮT"}**`,
           `• Hook AutoMod đỏ: **${config.toggles.checkAutoModExecution ? "BẬT" : "TẮT"}**`,
-          `• Reply embed trong kênh: **${config.delivery.replyInChannel ? "BẬT" : "TẮT"}**`
+          `• Reply embed: **${config.delivery.replyInChannel ? "BẬT" : "TẮT"}**`
         ].join("\n"),
         inline: false
       }
@@ -109,7 +126,7 @@ function buildPanelPayload() {
   const rowLog = new ActionRowBuilder().addComponents(
     new ChannelSelectMenuBuilder()
       .setCustomId("am_set_log_channel")
-      .setPlaceholder("Chọn kênh Log từ khóa (#bot-logs)")
+      .setPlaceholder("Chọn kênh Log từ khóa")
       .setChannelTypes(ChannelType.GuildText)
       .setMinValues(1)
       .setMaxValues(1)
@@ -118,7 +135,7 @@ function buildPanelPayload() {
   const rowBypassCh = new ActionRowBuilder().addComponents(
     new ChannelSelectMenuBuilder()
       .setCustomId("am_set_bypass_channels")
-      .setPlaceholder("Chọn các kênh Bypass (bỏ qua lọc)")
+      .setPlaceholder("Chọn các kênh Bypass")
       .setChannelTypes(ChannelType.GuildText)
       .setMinValues(0)
       .setMaxValues(10)
@@ -127,7 +144,7 @@ function buildPanelPayload() {
   const rowBypassRole = new ActionRowBuilder().addComponents(
     new RoleSelectMenuBuilder()
       .setCustomId("am_set_bypass_roles")
-      .setPlaceholder("Chọn các Role Bypass (bỏ qua lọc)")
+      .setPlaceholder("Chọn các Role Bypass")
       .setMinValues(0)
       .setMaxValues(10)
   );
@@ -160,13 +177,9 @@ function isBypassed(member, channelId) {
 async function applyEscalation(member, strike) {
   if (!member?.moderatable) return;
   if (strike === 2 && config.escalation?.warn2TimeoutSec) {
-    await member
-      .timeout(config.escalation.warn2TimeoutSec * 1000, "Vi phạm từ khóa lần 2")
-      .catch(() => {});
+    await member.timeout(config.escalation.warn2TimeoutSec * 1000, "Vi phạm từ khóa lần 2").catch(() => {});
   } else if (strike >= 3 && config.escalation?.warn3TimeoutSec) {
-    await member
-      .timeout(config.escalation.warn3TimeoutSec * 1000, "Vi phạm từ khóa lần 3+")
-      .catch(() => {});
+    await member.timeout(config.escalation.warn3TimeoutSec * 1000, "Vi phạm từ khóa lần 3+").catch(() => {});
   }
 }
 
@@ -186,13 +199,9 @@ async function handleViolation({ guild, channel, author, member, content, source
   const embed = buildGainEmbed({ bannedWord, allowedWord, strike });
 
   if (config.delivery?.replyInChannel && channel?.send) {
-    const sent = await channel
-      .send({ content: `<@${author.id}>`, embeds: [embed] })
-      .catch(() => null);
+    const sent = await channel.send({ content: `<@${author.id}>`, embeds: [embed] }).catch(() => null);
     const ttl = (config.delivery?.autoDeleteEmbedSec || 0) * 1000;
-    if (sent && ttl > 0) {
-      setTimeout(() => sent.delete().catch(() => {}), ttl);
-    }
+    if (sent && ttl > 0) setTimeout(() => sent.delete().catch(() => {}), ttl);
   }
 
   const logChannelId = config.logChannelId || process.env.KEYWORD_LOG_CHANNEL_ID;
@@ -245,14 +254,18 @@ const commands = [
     )
 ];
 
-client.once("ready", async () => {
-  const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
-  if (process.env.CLIENT_ID && process.env.GUILD_ID) {
+client.once("clientReady", async () => {
+  const token = process.env.AUTOMOD_DISCORD_TOKEN || process.env.DISCORD_TOKEN;
+  const clientId = process.env.AUTOMOD_CLIENT_ID || process.env.CLIENT_ID;
+  const guildId = process.env.AUTOMOD_GUILD_ID || process.env.GUILD_ID;
+
+  if (token && clientId && guildId) {
+    const rest = new REST({ version: "10" }).setToken(token);
     await rest
-      .put(Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID), {
+      .put(Routes.applicationGuildCommands(clientId, guildId), {
         body: commands.map((c) => c.toJSON())
       })
-      .catch((err) => console.error("Register slash error:", err));
+      .catch((err) => console.error("[bot-automod] Register slash error:", err));
   }
   console.log(`[bot-automod] Online: ${client.user.tag}`);
 });
@@ -261,11 +274,7 @@ client.on("messageCreate", async (message) => {
   if (!message.guild || message.author?.bot) return;
   const match = findKeywordMatch(message.content, keywords);
   if (!match) return;
-
-  if (config.delivery?.deleteOriginalIfPresent) {
-    await message.delete().catch(() => {});
-  }
-
+  if (config.delivery?.deleteOriginalIfPresent) await message.delete().catch(() => {});
   await handleViolation({
     guild: message.guild,
     channel: message.channel,
@@ -277,18 +286,12 @@ client.on("messageCreate", async (message) => {
 });
 
 client.on("messageUpdate", async (_oldMsg, newMsg) => {
-  if (!config.toggles?.checkMessageUpdate) return;
-  if (!newMsg.guild || newMsg.author?.bot) return;
+  if (!config.toggles?.checkMessageUpdate || !newMsg.guild || newMsg.author?.bot) return;
   const content = newMsg.content || (await newMsg.fetch().catch(() => null))?.content;
   if (!content) return;
-
   const match = findKeywordMatch(content, keywords);
   if (!match) return;
-
-  if (config.delivery?.deleteOriginalIfPresent) {
-    await newMsg.delete().catch(() => {});
-  }
-
+  if (config.delivery?.deleteOriginalIfPresent) await newMsg.delete().catch(() => {});
   await handleViolation({
     guild: newMsg.guild,
     channel: newMsg.channel,
@@ -300,15 +303,10 @@ client.on("messageUpdate", async (_oldMsg, newMsg) => {
 });
 
 client.on("autoModerationActionExecution", async (execution) => {
-  if (!config.toggles?.checkAutoModExecution) return;
+  if (!config.toggles?.checkAutoModExecution || !execution.guild) return;
   const guild = execution.guild;
-  if (!guild) return;
-
   const member = await guild.members.fetch(execution.userId).catch(() => null);
-  const channel = execution.channelId
-    ? await guild.channels.fetch(execution.channelId).catch(() => null)
-    : null;
-
+  const channel = execution.channelId ? await guild.channels.fetch(execution.channelId).catch(() => null) : null;
   await handleViolation({
     guild,
     channel,
@@ -321,9 +319,8 @@ client.on("autoModerationActionExecution", async (execution) => {
 
 client.on("interactionCreate", async (interaction) => {
   if (interaction.isChatInputCommand() && interaction.commandName === "automod-panel") {
-    return interaction.reply({ ...buildPanelPayload(), ephemeral: true });
+    return interaction.reply({ ...buildPanelPayload(), flags: MessageFlags.Ephemeral });
   }
-
   if (interaction.isChannelSelectMenu()) {
     if (interaction.customId === "am_set_log_channel") {
       config.logChannelId = interaction.values[0];
@@ -337,14 +334,12 @@ client.on("interactionCreate", async (interaction) => {
       return interaction.update(buildPanelPayload());
     }
   }
-
   if (interaction.isRoleSelectMenu() && interaction.customId === "am_set_bypass_roles") {
     config.bypass = config.bypass || { channelIds: [], roleIds: [] };
     config.bypass.roleIds = interaction.values;
     saveConfig();
     return interaction.update(buildPanelPayload());
   }
-
   if (interaction.isButton()) {
     if (interaction.customId === "am_toggle_update") {
       config.toggles.checkMessageUpdate = !config.toggles.checkMessageUpdate;
@@ -362,7 +357,6 @@ client.on("interactionCreate", async (interaction) => {
       return interaction.update(buildPanelPayload());
     }
   }
-
   if (!interaction.isChatInputCommand() || interaction.commandName !== "keyword") return;
   const sub = interaction.options.getSubcommand();
 
@@ -370,57 +364,46 @@ client.on("interactionCreate", async (interaction) => {
     const banned = interaction.options.getString("banned", true).trim().toLowerCase();
     const allowed = interaction.options.getString("allowed", true).trim();
     const existing = keywords.rules.find((r) => r.banned === banned);
-    if (existing) {
-      existing.allowed = allowed;
-    } else {
-      keywords.rules.push({ banned, allowed, aliases: [] });
-    }
+    if (existing) existing.allowed = allowed;
+    else keywords.rules.push({ banned, allowed, aliases: [] });
     saveKeywords();
-    return interaction.reply({ content: `Đã lưu \`${banned}\` → \`${allowed}\`.`, ephemeral: true });
+    return interaction.reply({ content: `Đã lưu \`${banned}\` → \`${allowed}\`.`, flags: MessageFlags.Ephemeral });
   }
-
   if (sub === "remove") {
     const banned = interaction.options.getString("banned", true).trim().toLowerCase();
     keywords.rules = keywords.rules.filter((r) => r.banned !== banned);
     saveKeywords();
-    return interaction.reply({ content: `Đã xóa \`${banned}\`.`, ephemeral: true });
+    return interaction.reply({ content: `Đã xóa \`${banned}\`.`, flags: MessageFlags.Ephemeral });
   }
-
   if (sub === "list") {
-    const lines =
-      keywords.rules.map((r) => `• \`${r.banned}\` → \`${r.allowed}\``).join("\n") || "Trống";
-    return interaction.reply({ content: lines.slice(0, 1900), ephemeral: true });
+    const lines = keywords.rules.map((r) => `• \`${r.banned}\` → \`${r.allowed}\``).join("\n") || "Trống";
+    return interaction.reply({ content: lines.slice(0, 1900), flags: MessageFlags.Ephemeral });
   }
-
   if (sub === "sync-automod") {
     const guild = interaction.guild;
     if (!guild) return;
     const terms = keywords.rules.flatMap((r) => [r.banned, ...(r.aliases || [])]).filter(Boolean);
     const rules = await guild.autoModerationRules.fetch().catch(() => null);
     const target = rules?.find((r) => r.name === "G&I Keyword Guard");
-
-    if (target) {
-      await target.edit({ triggerMetadata: { keywordFilter: terms.slice(0, 100) } });
-    } else {
-      await guild.autoModerationRules.create({
-        name: "G&I Keyword Guard",
-        eventType: 1,
-        triggerType: 4,
-        triggerMetadata: { keywordFilter: terms.slice(0, 100) },
-        actions: [
-          {
-            type: 1,
-            metadata: { customMessage: "Vui lòng viết tắt hoặc lách tên mặt hàng theo quy định G&I." }
-          }
-        ],
-        enabled: true
-      });
-    }
-    return interaction.reply({ content: `Đã đồng bộ ${terms.length} từ lên AutoMod.`, ephemeral: true });
+    const payload = {
+      name: "G&I Keyword Guard",
+      eventType: 1,
+      triggerType: 4,
+      triggerMetadata: { keywordFilter: terms.slice(0, 100) },
+      actions: [{ type: 1, metadata: { customMessage: "Vui lòng viết tắt hoặc lách tên mặt hàng theo quy định G&I." } }],
+      enabled: true
+    };
+    if (target) await target.edit(payload);
+    else await guild.autoModerationRules.create(payload);
+    return interaction.reply({ content: `Đã đồng bộ ${terms.length} từ lên AutoMod.`, flags: MessageFlags.Ephemeral });
   }
 });
+
+const port = Number(process.env.PORT || 3002);
+http.createServer((_req, res) => res.end("ok")).listen(port);
 
 process.on("uncaughtException", (err) => console.error("[bot-automod] uncaughtException:", err));
 process.on("unhandledRejection", (err) => console.error("[bot-automod] unhandledRejection:", err));
 
-client.login(process.env.DISCORD_TOKEN);
+const token = process.env.AUTOMOD_DISCORD_TOKEN || process.env.DISCORD_TOKEN;
+client.login(token);
