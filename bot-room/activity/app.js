@@ -476,53 +476,13 @@ setInterval(async () => {
   }, 800);
 })();
 
-// ===== BỘ ĐIỀU KHIỂN VIDEO CHUẨN YOUTUBE (TỰ ẨN 3S + CHẠM ĐÚP TUA TRÁI/PHẢI + SỬA NÚT BẤM) =====
-(function setupYouTubeStyleControls() {
-  const sendCtrl = async (action, payload = {}) => {
-    const qs = new URLSearchParams(location.search);
-    const chId = window._channelId || (typeof channelId !== 'undefined' ? channelId : '') || qs.get('channelId') || qs.get('channel_id') || window._roomState?.channelId || '';
-    const uId = window._userId || (typeof userId !== 'undefined' ? userId : '') || (typeof currentUser !== 'undefined' && currentUser ? currentUser.id : '') || window._currentUser?.id || '';
-    if (!chId) return;
-    try {
-      await fetch('/api/control', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channelId: chId, userId: uId, action, payload })
-      });
-    } catch (_) {}
-  };
 
-  // Gắn trực tiếp sự kiện cho các nút điều khiển phía dưới để không bao giờ bị liệt
-  const bindBaseButtons = () => {
-    const map = [
-      ['fpPrevBtn', 'prev'],
-      ['fpPauseBtn', 'togglePause'],
-      ['miniPauseBtn', 'togglePause'],
-      ['fpNextBtn', 'skip'],
-      ['fpStopBtn', 'stop']
-    ];
-    map.forEach(([id, act]) => {
-      const btn = document.getElementById(id);
-      if (btn && !btn.dataset.ytBound) {
-        btn.dataset.ytBound = '1';
-        btn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (act === 'togglePause') {
-            const v = document.getElementById('ttVideoPlayer');
-            const willPause = v ? !v.paused : !(window._roomState?.paused);
-            window._manualPauseLock = willPause;
-            if (v) { willPause ? v.pause() : v.play().catch(() => {}); }
-            const ic = willPause ? '\u25b6' : '\u23f8';
-            ['fpPauseBtn', 'miniPauseBtn', 'ytCenterPlay'].forEach(pid => {
-              const el = document.getElementById(pid);
-              if (el) el.textContent = ic;
-            });
-          }
-          sendCtrl(act);
-        };
-      }
-    });
+// ===== BỘ ĐIỀU KHIỂN VIDEO CHUẨN YOUTUBE (DÙNG TRỰC TIẾP sendControl() CHUẨN CỦA APP) =====
+(function setupYouTubeStyleControls() {
+  const callCtrl = (action, payload) => {
+    if (typeof sendControl === 'function') {
+      sendControl(action, payload);
+    }
   };
 
   let hideTimer = null;
@@ -545,11 +505,11 @@ setInterval(async () => {
     if (!badge) {
       badge = document.createElement('div');
       badge.id = 'ytSeekBadge';
-      badge.style.cssText = 'position:absolute;top:50%;transform:translateY(-50%);z-index:45;padding:10px 16px;border-radius:999px;background:rgba(0,0,0,0.75);color:#fff;font-weight:700;font-size:15px;pointer-events:none;transition:opacity 0.25s;backdrop-filter:blur(4px);';
+      badge.style.cssText = 'position:absolute;top:50%;transform:translateY(-50%);z-index:45;padding:10px 16px;border-radius:999px;background:rgba(0,0,0,0.78);color:#fff;font-weight:700;font-size:15px;pointer-events:none;transition:opacity 0.25s;backdrop-filter:blur(4px);';
       wrap.appendChild(badge);
     }
-    badge.style.left = side === 'left' ? '14%' : 'auto';
-    badge.style.right = side === 'right' ? '14%' : 'auto';
+    badge.style.left = side === 'left' ? '12%' : 'auto';
+    badge.style.right = side === 'right' ? '12%' : 'auto';
     badge.textContent = text;
     badge.style.opacity = '1';
     clearTimeout(badge._t);
@@ -565,23 +525,26 @@ setInterval(async () => {
     if (v && isFinite(v.duration)) {
       try { v.currentTime = Math.max(0, Math.min(v.duration - 0.5, nextPos / 1000)); } catch (_) {}
     }
-    sendCtrl('seek', { position: Math.round(nextPos) });
+    callCtrl('seek', { position: Math.round(nextPos) });
     showSeekBadge(wrap, deltaSec < 0 ? '\u23ea -10s' : '\u23e9 +10s', deltaSec < 0 ? 'left' : 'right');
   };
 
   setInterval(() => {
-    bindBaseButtons();
     const v = document.getElementById('ttVideoPlayer');
     const wrap = v ? v.parentElement : null;
+    const oldRow = document.querySelector('#fullPlayer .controls-row');
+
     if (!v || !wrap || v.style.display === 'none') {
       const ov = document.getElementById('ytTouchOverlay');
       if (ov) ov.style.display = 'none';
+      if (oldRow) oldRow.style.display = 'flex';
       return;
     }
 
-    // Ẩn nút fsBtn rời cũ để gộp chung vào lớp điều khiển YouTube tự ẩn
+    // Ẩn nút fsBtn rời cũ và ẩn hàng nút tròn phía dưới khi xem video để giao diện gọn chuẩn YouTube
     const oldFs = document.getElementById('vidFsBtn');
     if (oldFs) oldFs.style.display = 'none';
+    if (oldRow) oldRow.style.display = 'none';
 
     wrap.style.position = 'relative';
     let gestureLayer = document.getElementById('ytGestureLayer');
@@ -602,7 +565,7 @@ setInterval(async () => {
       `;
       wrap.appendChild(overlay);
 
-      overlay.querySelector('#ytCenterPrev').onclick = (e) => { e.stopPropagation(); showOverlay(overlay); sendCtrl('prev'); };
+      overlay.querySelector('#ytCenterPrev').onclick = (e) => { e.stopPropagation(); showOverlay(overlay); callCtrl('prev'); };
       overlay.querySelector('#ytCenterPlay').onclick = (e) => {
         e.stopPropagation();
         showOverlay(overlay);
@@ -615,9 +578,9 @@ setInterval(async () => {
           const el = document.getElementById(pid);
           if (el) el.textContent = ic;
         });
-        sendCtrl('togglePause');
+        callCtrl('togglePause');
       };
-      overlay.querySelector('#ytCenterNext').onclick = (e) => { e.stopPropagation(); showOverlay(overlay); sendCtrl('skip'); };
+      overlay.querySelector('#ytCenterNext').onclick = (e) => { e.stopPropagation(); showOverlay(overlay); callCtrl('skip'); };
       overlay.querySelector('#ytCenterFs').onclick = (e) => {
         e.stopPropagation();
         const vid = document.getElementById('ttVideoPlayer');
@@ -630,7 +593,7 @@ setInterval(async () => {
         const rect = gestureLayer.getBoundingClientRect();
         const side = (clientX - rect.left) < rect.width / 2 ? 'left' : 'right';
         const now = Date.now();
-        if (now - lastTapTime < 300 && lastTapSide === side) {
+        if (now - lastTapTime < 320 && lastTapSide === side) {
           lastTapTime = 0;
           doSeekDelta(wrap, side === 'left' ? -10 : 10);
         } else {
