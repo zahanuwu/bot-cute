@@ -397,3 +397,19 @@ setInterval(function() {
     v.src = "";
   }
 }, 500);
+
+setInterval(function() {
+  var v = document.getElementById("ttVideoPlayer");
+  var b = document.getElementById("fpPauseBtn");
+  var m = document.getElementById("miniPauseBtn");
+  var st = window._roomState;
+  if (st && typeof st.paused === "boolean") {
+    var ic = st.paused ? "\u25b6" : "\u23f8";
+    if (b && b.textContent.trim() !== ic) b.textContent = ic;
+    if (m && m.textContent.trim() !== ic) m.textContent = ic;
+    if (v) {
+      v.loop = false;
+      if (st.paused && !v.paused) v.pause();
+    }
+  }
+}, 250);
