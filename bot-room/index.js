@@ -37,7 +37,7 @@ async function resolveTikTokDirect(rawUrl) {
     const tmpTpl = path.join('/tmp', 'tt_%(id)s.%(ext)s');
     const fmt = 'best[vcodec^=avc][height<=480][ext=mp4]/worst[vcodec^=avc][ext=mp4]/best[vcodec^=avc][ext=mp4]/best[ext=mp4]';
     const stdout = await new Promise((resolve, reject) => {
-      execFile(bin, ['--no-warnings', '--no-playlist', '-f', fmt, '--merge-output-format', 'mp4', '--print-json', '-o', tmpTpl, rawUrl.trim()], { timeout: 10000, maxBuffer: 10 * 1024 * 1024 }, (err, out, stderr) => {
+      execFile(bin, ['--no-warnings', '--no-playlist', '-f', fmt, '--merge-output-format', 'mp4', '--print-json', '-o', tmpTpl, rawUrl.trim()], { timeout: 25000, maxBuffer: 10 * 1024 * 1024 }, (err, out, stderr) => {
         if (err) return reject(new Error((stderr || err.message || '').slice(0, 140)));
         resolve(out);
       });
@@ -981,7 +981,6 @@ flags: MessageFlags.IsComponentsV2
     if (interaction.customId === 'modal_play_music') {
       await interaction.deferReply({ ephemeral: true });
       const rawInput = interaction.fields.getTextInputValue('music_query').trim();
-      const withTimeout = (p, ms = 8000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("Quá thời gian phản hồi")), ms))]);
       try {
         let audioPlayer = client.lavalink.getPlayer(interaction.guildId);
         if (!audioPlayer) {
@@ -997,7 +996,7 @@ flags: MessageFlags.IsComponentsV2
 
         const hasHttp = rawInput.startsWith('http://') || rawInput.startsWith('https://');
         const cleanUrl = hasHttp ? rawInput.split('&')[0].split('?si=')[0] : rawInput;
-        if(hasHttp && /spotify\.(com|link)/i.test(cleanUrl)){const sp=await require("./spotify")(cleanUrl);if(sp.length){const r1=await withTimeout(audioPlayer.search({query:"ytsearch:"+sp[0]},interaction.user).catch(()=>null);if(r1?.tracks?.[0]){await audioPlayer.queue.add(r1.tracks[0]);if(!audioPlayer.playing&&!audioPlayer.paused)await audioPlayer.play();(async()=>{for(const t of sp.slice(1)){await new Promise(z=>setTimeout(z,800));const r=await withTimeout(audioPlayer.search({query:"ytsearch:"+t},interaction.user).catch(()=>null);if(r?.tracks?.[0])await audioPlayer.queue.add(r.tracks[0]);}})();return interaction.editReply(sp.length>1?"✅ Đang phát bài 1 và tự động nạp ngầm "+(sp.length-1)+" bài còn lại từ Spotify!":"✅ Đã thêm: **"+r1.tracks[0].info.title+"**");}}} let foundTrack = null;
+        if(hasHttp && /spotify\.(com|link)/i.test(cleanUrl)){const sp=await require("./spotify")(cleanUrl);if(sp.length){const r1=await audioPlayer.search({query:"ytsearch:"+sp[0]},interaction.user).catch(()=>null);if(r1?.tracks?.[0]){await audioPlayer.queue.add(r1.tracks[0]);if(!audioPlayer.playing&&!audioPlayer.paused)await audioPlayer.play();(async()=>{for(const t of sp.slice(1)){await new Promise(z=>setTimeout(z,800));const r=await audioPlayer.search({query:"ytsearch:"+t},interaction.user).catch(()=>null);if(r?.tracks?.[0])await audioPlayer.queue.add(r.tracks[0]);}})();return interaction.editReply(sp.length>1?"✅ Đang phát bài 1 và tự động nạp ngầm "+(sp.length-1)+" bài còn lại từ Spotify!":"✅ Đã thêm: **"+r1.tracks[0].info.title+"**");}}} let foundTrack = null;
         const candidates = hasHttp
           ? (/spotify\.(com|link)/i.test(cleanUrl) ? ["ytsearch:" + (((await (await fetch(cleanUrl)).text().catch(()=>"")).match(/<title>([^<]+)<\/title>/i)?.[1] || "").replace(/\s*[|-]\s*Spotify.*/i,"").trim() || cleanUrl)] : [cleanUrl])
           : ['ytmsearch:' + cleanUrl, 'ytsearch:' + cleanUrl, 'scsearch:' + cleanUrl];
@@ -1014,7 +1013,7 @@ flags: MessageFlags.IsComponentsV2
           try {
             const ttMeta = await resolveTikTokDirect(item);
             const searchQ = ttMeta ? ttMeta.uri : item;
-            const result = await withTimeout(audioPlayer.search({ query: searchQ }, interaction.user);
+            const result = await audioPlayer.search({ query: searchQ }, interaction.user);
             if (!result || !result.tracks || !result.tracks.length) { lastTikTokDebug += `LavalinkLoadType:${result?.loadType || 'none'}(${result?.exception?.message || ''}); `; } if (result && result.tracks && result.tracks.length > 0) {
               if (ttMeta) {
                 const tr = result.tracks[0];
