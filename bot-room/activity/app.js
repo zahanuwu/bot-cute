@@ -93,7 +93,7 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
     const vAll=document.querySelectorAll("video");vAll.forEach(v=>{v.muted=true;v.volume=0;v.loop=false;if(s.paused)v.pause();else if(v.src&&!v.ended&&v.paused&&!window._manualPauseLock)v.play().catch(()=>{});});const ic=s.paused?"\u25b6":"\u23f8";["fpPauseBtn","miniPauseBtn"].forEach(id=>{const b=document.getElementById(id);if(b)b.textContent=ic;});
 if (cur?.identifier && cur.identifier !== lastVideoId && ytPlayer?.loadVideoById) {
       lastVideoId = cur.identifier;
-      ytPlayer.loadVideoById(cur.identifier);
+      void(cur.identifier);
       ytPlayer.mute();
     }
   }
