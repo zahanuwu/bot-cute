@@ -479,8 +479,9 @@ setInterval(async () => {
 // ===== BỘ ĐIỀU KHIỂN VIDEO CHUẨN YOUTUBE (TỰ ẨN 3S + CHẠM ĐÚP TUA TRÁI/PHẢI + SỬA NÚT BẤM) =====
 (function setupYouTubeStyleControls() {
   const sendCtrl = async (action, payload = {}) => {
-    const chId = window._channelId || new URLSearchParams(location.search).get('channelId') || window._roomState?.channelId || '';
-    const uId = window._userId || window._currentUser?.id || '';
+    const qs = new URLSearchParams(location.search);
+    const chId = window._channelId || (typeof channelId !== 'undefined' ? channelId : '') || qs.get('channelId') || qs.get('channel_id') || window._roomState?.channelId || '';
+    const uId = window._userId || (typeof userId !== 'undefined' ? userId : '') || (typeof currentUser !== 'undefined' && currentUser ? currentUser.id : '') || window._currentUser?.id || '';
     if (!chId) return;
     try {
       await fetch('/api/control', {
@@ -646,6 +647,13 @@ setInterval(async () => {
       };
 
       gestureLayer.addEventListener('click', (e) => { e.stopPropagation(); handleTap(e.clientX); });
+      gestureLayer.addEventListener('touchend', (e) => {
+        if (e.changedTouches && e.changedTouches.length === 1) {
+          e.preventDefault();
+          e.stopPropagation();
+          handleTap(e.changedTouches[0].clientX);
+        }
+      }, { passive: false });
       overlay.addEventListener('click', (e) => { if (e.target === overlay) { e.stopPropagation(); handleTap(e.clientX); } });
     }
 
