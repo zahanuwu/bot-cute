@@ -542,6 +542,10 @@ setInterval(async () => {
     const oldFs = document.getElementById('vidFsBtn');
     if (oldFs) oldFs.style.display = 'none';
     if (oldRow) oldRow.style.display = 'none';
+    const fpImgEl = document.getElementById('fpCoverImg');
+    if (fpImgEl) fpImgEl.style.display = 'none';
+    const tunerEl = document.getElementById('syncTunerBar');
+    if (tunerEl) tunerEl.style.display = 'none';
 
     wrap.style.position = 'relative';
     let gestureLayer = document.getElementById('ytGestureLayer');
