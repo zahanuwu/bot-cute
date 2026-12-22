@@ -68,7 +68,7 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
       ttVid.setAttribute('webkit-playsinline', '');
       ttVid.muted = true;
       ttVid.autoplay = true;
-      ttVid.loop = true;
+      ttVid.loop = false;
       ttVid.preload = 'auto';
       ttVid.style.cssText = 'position:relative;z-index:20;width:100%;height:100%;max-height:60vh;object-fit:contain;background:#000;border-radius:14px;display:block;';
       wrap.appendChild(ttVid);
@@ -365,3 +365,24 @@ setInterval(async () => {
     }
   }, 800);
 })();
+
+
+// === AUTO-FIX SYNC VIDEO PAUSE/STOP ===
+setInterval(() => {
+  const v = document.querySelector("#ytPlayer video, video");
+  if (!v) return;
+  const btn = document.getElementById("fpPauseBtn") || document.getElementById("miniPauseBtn");
+  const isPausedUI = btn && btn.textContent.includes("▶");
+  const titleEl = document.getElementById("fpTitle") || document.getElementById("heroTitle");
+  const isStoppedUI = titleEl && titleEl.textContent.includes("Chưa có bài hát");
+  v.loop = false;
+  if (isStoppedUI) {
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+  } else if (isPausedUI && !v.paused) {
+    v.pause();
+  } else if (!isPausedUI && v.paused && !v.ended && v.readyState >= 2) {
+    v.play().catch(() => {});
+  }
+}, 400);
