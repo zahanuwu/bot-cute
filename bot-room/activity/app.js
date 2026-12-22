@@ -135,7 +135,7 @@ socket.on('syncPlayer', (t) => { lastStateStr = ''; updateUI({ current: t }); })
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('pointerup', () => switchTab(btn.dataset.tab));
 });
-document.addEventListener('pointerup', (e) => {
+if(false)document.addEventListener('pointerup', (e) => {
   const el = e.target.closest('[onclick]');
   if (el && el.getAttribute('onclick')) {
     try { new Function(el.getAttribute('onclick')).call(el); } catch (err) {}
@@ -342,4 +342,31 @@ setInterval(async () => {
     setIcons(isPaused);
     controlMedia(isPaused, false);
   }, 300);
+})();
+
+
+// === FIX CHONG BAM DUP POINTERUP ===
+(function() {
+  let lastCmdAt = 0;
+  ["fpPauseBtn", "miniPauseBtn"].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.removeAttribute("onclick");
+  });
+  ["pointerup", "touchend", "click"].forEach(ev => {
+    document.addEventListener(ev, (e) => {
+      const b = e.target.closest("#fpPauseBtn, #miniPauseBtn, button[onclick*='stop']");
+      if (!b) return;
+      b.removeAttribute("onclick");
+      if (ev !== "click") {
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (Date.now() - lastCmdAt < 600) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+      lastCmdAt = Date.now();
+    }, true);
+  });
 })();
