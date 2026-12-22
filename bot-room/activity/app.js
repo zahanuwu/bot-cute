@@ -56,11 +56,12 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
   if (ytBox) { ytBox.innerHTML = ''; ytBox.style.display = 'none'; }
 
   const rawCheck = `${cur?.uri || ''} ${cur?.identifier || ''} ${cur?.pluginInfo?.videoUrl || ''}`;
-  const isTTCheck = !!(cur && (cur.isTikTok || /tiktok|tikwm|tt_/i.test(rawCheck)));
+  let yid = '';
+    const isTTCheck = !!(cur && (cur.isTikTok || /tiktok|tikwm|tt_/i.test(rawCheck)));
 
   if (wrap && cur && !isTTCheck) {
     const mYt = rawCheck.match(/(?:v=|be\/|embed\/)([a-zA-Z0-9_-]{11})/);
-    const yid = mYt ? mYt[1] : (/^[a-zA-Z0-9_-]{11}$/.test(cur.identifier || '') && !/spotify/i.test(rawCheck) ? cur.identifier : '');
+    yid = mYt ? mYt[1] : (/^[a-zA-Z0-9_-]{11}$/.test(cur.identifier || '') && !/spotify/i.test(rawCheck) ? cur.identifier : '');
     if (yid) {
       if (!ttVid) {
         ttVid = document.createElement('video');
@@ -70,7 +71,11 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
         ttVid.loop = true;
         wrap.appendChild(ttVid);
       }
-      ttVid.style.cssText = 'width:100%;height:100%;object-fit:cover;background:#000;border-radius:14px;display:block';
+      if (fpImg) fpImg.style.display = 'none';
+        ttVid.setAttribute('webkit-playsinline', '');
+        ttVid.playsInline = true;
+        ttVid.autoplay = true;
+        ttVid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;border-radius:14px;display:block;z-index:20';
       const streamUrl = `/api/yt-stream?id=${yid}`;
       ttVid.onerror = () => {
         ttVid.style.display = 'none';
