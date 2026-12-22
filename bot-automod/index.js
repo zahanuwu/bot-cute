@@ -21,7 +21,7 @@ const {
   ChannelType,
   MessageFlags
 } = require("discord.js");
-const { findKeywordMatch } = require("./detector");
+const { findAllKeywordMatches } = require("./detector");
 
 const configPath = path.join(__dirname, "config.json");
 const keywordsPath = path.join(__dirname, "keywords.json");
@@ -83,7 +83,26 @@ function getStrike(userId) {
   return count;
 }
 
-function buildGainEmbed({ bannedWord, allowedWord, strike }) {
+function splitWordItems(value) {
+  if (Array.isArray(value)) {
+    return value.map((v) => String(v).trim()).filter(Boolean);
+  }
+  return String(value || "")
+    .split(/[\/,|]+/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+function formatWordBlock(label, value) {
+  const items = Array.from(new Set(splitWordItems(value)));
+  if (items.length === 0) return `${label} \`không xác định\``;
+  if (items.length >= 3) {
+    return `${label}\n${items.map((item) => `\`${item}\``).join("\n")}`;
+  }
+  return `${label} ${items.map((item) => `\`${item}\``).join(", ")}`;
+}
+
+function buildGainEmbed({ bannedWords, allowedWords, strike }) {
   const color =
     strike >= 3
       ? config.embedColors.warn3
@@ -91,14 +110,17 @@ function buildGainEmbed({ bannedWord, allowedWord, strike }) {
         ? config.embedColors.warn2
         : config.embedColors.warn1;
 
+  const bannedBlock = formatWordBlock("✘ **Từ bị cấm:**", bannedWords);
+  const allowedBlock = formatWordBlock("♡ **Từ được phép:**", allowedWords);
+
   return new EmbedBuilder()
     .setColor(color)
     .setDescription(
       [
         "<a:mochi:1584958514869313566>・**THÔNG BÁO TỪ KHÓA**",
         "Từ bạn vừa sử dụng hiện **không được phép** xuất hiện trong server G&I",
-        `✘ **Từ bị cấm:** \`${bannedWord}\``,
-        `♡ **Từ được phép:** \`${allowedWord}\``,
+        bannedBlock,
+        allowedBlock,
         "Vui lòng sử dụng từ thay thế khác để tiếp tục trò chuyện nhé<a:gi_tim_xoay:1584971937896071390>"
       ].join("\n")
     )
@@ -194,20 +216,24 @@ async function applyEscalation(member, strike) {
   }
 }
 
-async function handleViolation({ guild, channel, author, member, content, source }) {
+async function handleViolation({ guild, channel, author, member, content, source, matches }) {
   if (!guild || !author || author.bot) return;
   if (isBypassed(member, channel?.id)) return;
 
-  const match = findKeywordMatch(content, keywords);
-  if (!match && source !== "automod") return;
+  const hitList = matches?.length ? matches : findAllKeywordMatches(content, keywords);
+  if (hitList.length === 0 && source !== "automod") return;
 
-  const bannedWord = match?.banned_word || content || "không xác định";
-  const allowedWord = match?.allowed_word || "viết tắt / lách hợp lệ";
+  const bannedWords =
+    hitList.length > 0 ? hitList.map((h) => h.banned_word) : [content || "không xác định"];
+  const allowedWords =
+    hitList.length > 0
+      ? hitList.flatMap((h) => splitWordItems(h.allowed_word))
+      : ["viết tắt / lách hợp lệ"];
+
   const strike = getStrike(author.id);
-
   await applyEscalation(member, strike);
 
-  const embed = buildGainEmbed({ bannedWord, allowedWord, strike });
+  const embed = buildGainEmbed({ bannedWords, allowedWords, strike });
 
   if (config.delivery?.replyInChannel && channel?.send) {
     const sent = await channel.send({ content: `<@${author.id}>`, embeds: [embed] }).catch(() => null);
@@ -221,7 +247,7 @@ async function handleViolation({ guild, channel, author, member, content, source
     if (logCh?.isTextBased()) {
       await logCh
         .send({
-          content: `🧾 **Keyword Log (${source})** • User: <@${author.id}> (\`${author.id}\`) • Kênh: <#${channel?.id}> • Mức: **${strike}** • Từ: \`${bannedWord}\``
+          content: `🧾 **Keyword Log (${source})** • User: <@${author.id}> (\`${author.id}\`) • Kênh: <#${channel?.id}> • Mức: **${strike}** • Từ: \`${bannedWords.join(", ")}\``
         })
         .catch(() => {});
     }
@@ -280,8 +306,8 @@ client.once("clientReady", async () => {
 
 client.on("messageCreate", async (message) => {
   if (!message.guild || message.author?.bot) return;
-  const match = findKeywordMatch(message.content, keywords);
-  if (!match) return;
+  const matches = findAllKeywordMatches(message.content, keywords);
+  if (matches.length === 0) return;
   if (config.delivery?.deleteOriginalIfPresent) await message.delete().catch(() => {});
   await handleViolation({
     guild: message.guild,
@@ -289,7 +315,8 @@ client.on("messageCreate", async (message) => {
     author: message.author,
     member: message.member,
     content: message.content,
-    source: "messageCreate"
+    source: "messageCreate",
+    matches
   });
 });
 
@@ -297,8 +324,8 @@ client.on("messageUpdate", async (_oldMsg, newMsg) => {
   if (!config.toggles?.checkMessageUpdate || !newMsg.guild || newMsg.author?.bot) return;
   const content = newMsg.content || (await newMsg.fetch().catch(() => null))?.content;
   if (!content) return;
-  const match = findKeywordMatch(content, keywords);
-  if (!match) return;
+  const matches = findAllKeywordMatches(content, keywords);
+  if (matches.length === 0) return;
   if (config.delivery?.deleteOriginalIfPresent) await newMsg.delete().catch(() => {});
   await handleViolation({
     guild: newMsg.guild,
@@ -306,7 +333,8 @@ client.on("messageUpdate", async (_oldMsg, newMsg) => {
     author: newMsg.author,
     member: newMsg.member,
     content,
-    source: "messageUpdate"
+    source: "messageUpdate",
+    matches
   });
 });
 
@@ -314,7 +342,9 @@ client.on("autoModerationActionExecution", async (execution) => {
   if (!config.toggles?.checkAutoModExecution || !execution.guild) return;
   const guild = execution.guild;
   const member = await guild.members.fetch(execution.userId).catch(() => null);
-  const channel = execution.channelId ? await guild.channels.fetch(execution.channelId).catch(() => null) : null;
+  const channel = execution.channelId
+    ? await guild.channels.fetch(execution.channelId).catch(() => null)
+    : null;
   await handleViolation({
     guild,
     channel,
@@ -384,7 +414,8 @@ client.on("interactionCreate", async (interaction) => {
     return interaction.reply({ content: `Đã xóa \`${banned}\`.`, flags: MessageFlags.Ephemeral });
   }
   if (sub === "list") {
-    const lines = keywords.rules.map((r) => `• \`${r.banned}\` → \`${r.allowed}\``).join("\n") || "Trống";
+    const lines =
+      keywords.rules.map((r) => `• \`${r.banned}\` → \`${r.allowed}\``).join("\n") || "Trống";
     return interaction.reply({ content: lines.slice(0, 1900), flags: MessageFlags.Ephemeral });
   }
   if (sub === "sync-automod") {
@@ -398,7 +429,12 @@ client.on("interactionCreate", async (interaction) => {
       eventType: 1,
       triggerType: 4,
       triggerMetadata: { keywordFilter: terms.slice(0, 100) },
-      actions: [{ type: 1, metadata: { customMessage: "Vui lòng viết tắt hoặc lách tên mặt hàng theo quy định G&I." } }],
+      actions: [
+        {
+          type: 1,
+          metadata: { customMessage: "Vui lòng viết tắt hoặc lách tên mặt hàng theo quy định G&I." }
+        }
+      ],
       enabled: true
     };
     if (target) await target.edit(payload);
