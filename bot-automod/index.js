@@ -71,6 +71,17 @@ function saveKeywords() {
   saveConfigToGitHub();
 }
 
+const { createAntiRaidModule } = require("./antiRaid");
+const antiRaid = createAntiRaidModule({
+  client,
+  config,
+  saveConfig,
+  getLogChannelId: () => config.logChannelId,
+  getBypassChannelIds: () => config.bypassChannelIds || [],
+  getBypassRoleIds: () => config.bypassRoleIds || [],
+});
+antiRaid.ensureConfig();
+
 function getAuthEnv() {
   return {
     token: process.env.AUTOMOD_DISCORD_TOKEN || process.env.DISCORD_TOKEN,
