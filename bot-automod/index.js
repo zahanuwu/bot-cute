@@ -63,10 +63,12 @@ function saveJsonWithBackup(filePath, prefix, data) {
 
 function saveConfig() {
   saveJsonWithBackup(configPath, "config", config);
+  saveConfigToGitHub();
 }
 
 function saveKeywords() {
   saveJsonWithBackup(keywordsPath, "keywords", keywords);
+  saveConfigToGitHub();
 }
 
 function getAuthEnv() {
