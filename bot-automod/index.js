@@ -369,7 +369,6 @@ client.on("autoModerationActionExecution", async (execution) => {
     autoDeleteSec: Number(config.delivery?.autoDeleteEmbedSec ?? 5),
     content: execution.content || execution.matchedContent || "",
     source: "automod"
-    autoDeleteSec: 5,
   });
 });
 
