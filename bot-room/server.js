@@ -191,7 +191,7 @@ function startWebServer(client) {
     try {
       const id = (req.query.id || '').trim();
       if (!id) return res.status(400).end();
-      const rp = await fetch('http://103.238.235.175:8089/?url=' + encodeURIComponent('https://https://youtube.com' + id));
+      const rp = await fetch('http://103.238.235.175:8089/?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id));
       const j = await rp.json();
       if (!j.ok || !j.url) return res.status(502).json(j);
       const headers = { 'User-Agent': 'Mozilla/5.0' };
