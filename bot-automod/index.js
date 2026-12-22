@@ -1,6 +1,7 @@
 try {
   require("dotenv").config();
 } catch (_) {}
+
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
@@ -63,6 +64,14 @@ function saveConfig() {
 
 function saveKeywords() {
   saveJsonWithBackup(keywordsPath, "keywords", keywords);
+}
+
+function getAuthEnv() {
+  return {
+    token: process.env.AUTOMOD_DISCORD_TOKEN || process.env.DISCORD_TOKEN,
+    clientId: process.env.AUTOMOD_CLIENT_ID || process.env.CLIENT_ID,
+    guildId: process.env.AUTOMOD_GUILD_ID || process.env.GUILD_ID
+  };
 }
 
 function getStrike(userId) {
@@ -257,10 +266,7 @@ const commands = [
 ];
 
 client.once("clientReady", async () => {
-  const token = process.env.AUTOMOD_DISCORD_TOKEN || process.env.DISCORD_TOKEN;
-  const clientId = process.env.AUTOMOD_CLIENT_ID || process.env.CLIENT_ID;
-  const guildId = process.env.AUTOMOD_GUILD_ID || process.env.GUILD_ID;
-
+  const { token, clientId, guildId } = getAuthEnv();
   if (token && clientId && guildId) {
     const rest = new REST({ version: "10" }).setToken(token);
     await rest
@@ -407,5 +413,9 @@ http.createServer((_req, res) => res.end("ok")).listen(port);
 process.on("uncaughtException", (err) => console.error("[bot-automod] uncaughtException:", err));
 process.on("unhandledRejection", (err) => console.error("[bot-automod] unhandledRejection:", err));
 
-const token = process.env.AUTOMOD_DISCORD_TOKEN || process.env.DISCORD_TOKEN;
+const { token } = getAuthEnv();
+if (!token) {
+  console.error("[bot-automod] Missing AUTOMOD_DISCORD_TOKEN / DISCORD_TOKEN");
+  process.exit(1);
+}
 client.login(token);
