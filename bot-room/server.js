@@ -185,7 +185,17 @@ function startWebServer(client) {
     res.sendFile(fp);
   });
 
-  app.get("/api/yt-stream",async(q,w)=>{try{const u=encodeURIComponent("https://youtube.com"+(q.query.id||""));const j=await(await fetch("http://103.238.235"+u)).json();if(!j.url)return w.status(502).end();w.redirect("/api/tiktok-stream?url="+encodeURIComponent(j.url))}catch(e){w.status(502).end()}});
+  
+  app.get('/api/yt-stream', async (req, res) => {
+    try {
+      const id = (req.query.id || '').trim();
+      if (!id) return res.status(400).end();
+      const rp = await fetch(`http://103.238.235.175:8089/?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`);
+      const j = await rp.json();
+      if (!j.ok || !j.url) return res.status(582).end();
+      res.redirect('/api/tiktok-stream?url=' + encodeURIComponent(j.url));
+    } catch (e) { res.status(502).end(); }
+  });
 app.get(['/api/tiktok-stream', '/api/tiktok-stream/video.mp4'], async (req, res) => {
     try {
       const u = req.query.url;
