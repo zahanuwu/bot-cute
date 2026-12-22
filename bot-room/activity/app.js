@@ -477,12 +477,10 @@ setInterval(async () => {
 })();
 
 
-// ===== BỘ ĐIỀU KHIỂN VIDEO CHUẨN YOUTUBE (DÙNG TRỰC TIẾP sendControl() CHUẨN CỦA APP) =====
+// ===== BỘ ĐIỀU KHIỂN VIDEO CHUẨN YOUTUBE (AN TOÀN TUYỆT ĐỐI) =====
 (function setupYouTubeStyleControls() {
   const callCtrl = (action, payload) => {
-    if (typeof sendControl === 'function') {
-      sendControl(action, payload);
-    }
+    if (typeof sendControl === 'function') sendControl(action, payload);
   };
 
   let hideTimer = null;
@@ -505,7 +503,7 @@ setInterval(async () => {
     if (!badge) {
       badge = document.createElement('div');
       badge.id = 'ytSeekBadge';
-      badge.style.cssText = 'position:absolute;top:50%;transform:translateY(-50%);z-index:45;padding:10px 16px;border-radius:999px;background:rgba(0,0,0,0.78);color:#fff;font-weight:700;font-size:15px;pointer-events:none;transition:opacity 0.25s;backdrop-filter:blur(4px);';
+      badge.style.cssText = 'position:absolute;top:50%;transform:translateY(-50%);z-index:45;padding:10px 16px;border-radius:999px;background:rgba(0,0,0,0.78);color:#fff;font-weight:700;font-size:15px;pointer-events:none;transition:opacity 0.25s;';
       wrap.appendChild(badge);
     }
     badge.style.left = side === 'left' ? '12%' : 'auto';
@@ -523,7 +521,7 @@ setInterval(async () => {
     const dur = typeof st.duration === 'number' && st.duration > 0 ? st.duration : (v && isFinite(v.duration) ? v.duration * 1000 : 999999999);
     const nextPos = Math.max(0, Math.min(dur - 1000, curPos + deltaSec * 1000));
     if (v && isFinite(v.duration)) {
-      try { v.currentTime = Math.max(0, Math.min(v.duration - 0.5, nextPos / 1000)); } catch (_) {}
+      try { v.currentTime = Math.max(0, Math.min(v.duration - 0.5, nextPos / 1000)); } catch (e) {}
     }
     callCtrl('seek', { position: Math.round(nextPos) });
     showSeekBadge(wrap, deltaSec < 0 ? '\u23ea -10s' : '\u23e9 +10s', deltaSec < 0 ? 'left' : 'right');
@@ -541,7 +539,6 @@ setInterval(async () => {
       return;
     }
 
-    // Ẩn nút fsBtn rời cũ và ẩn hàng nút tròn phía dưới khi xem video để giao diện gọn chuẩn YouTube
     const oldFs = document.getElementById('vidFsBtn');
     if (oldFs) oldFs.style.display = 'none';
     if (oldRow) oldRow.style.display = 'none';
@@ -551,18 +548,13 @@ setInterval(async () => {
     if (!gestureLayer) {
       gestureLayer = document.createElement('div');
       gestureLayer.id = 'ytGestureLayer';
-      gestureLayer.style.cssText = 'position:absolute;inset:0;z-index:25;background:transparent;touch-action:manipulation;';
+      gestureLayer.style.cssText = 'position:absolute;inset:0;z-index:25;background:transparent;';
       wrap.appendChild(gestureLayer);
 
       const overlay = document.createElement('div');
       overlay.id = 'ytTouchOverlay';
       overlay.style.cssText = 'position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;gap:28px;background:rgba(0,0,0,0.38);border-radius:14px;opacity:0;pointer-events:none;transition:opacity 0.25s ease;';
-      overlay.innerHTML = `
-        <button id="ytCenterPrev" type="button" style="width:48px;height:48px;border-radius:50%;border:none;background:rgba(0,0,0,0.62);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23EE;</button>
-        <button id="ytCenterPlay" type="button" style="width:62px;height:62px;border-radius:50%;border:none;background:rgba(0,0,0,0.72);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23F8;</button>
-        <button id="ytCenterNext" type="button" style="width:48px;height:48px;border-radius:50%;border:none;background:rgba(0,0,0,0.62);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23ED;</button>
-        <button id="ytCenterFs" type="button" title="Toàn màn hình" style="position:absolute;right:10px;bottom:10px;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);background:rgba(0,0,0,0.65);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x26F6;</button>
-      `;
+      overlay.innerHTML = '<button id="ytCenterPrev" type="button" style="width:48px;height:48px;border-radius:50%;border:none;background:rgba(0,0,0,0.62);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23EE;</button><button id="ytCenterPlay" type="button" style="width:62px;height:62px;border-radius:50%;border:none;background:rgba(0,0,0,0.72);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23F8;</button><button id="ytCenterNext" type="button" style="width:48px;height:48px;border-radius:50%;border:none;background:rgba(0,0,0,0.62);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23ED;</button><button id="ytCenterFs" type="button" style="position:absolute;right:10px;bottom:10px;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);background:rgba(0,0,0,0.65);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x26F6;</button>';
       wrap.appendChild(overlay);
 
       overlay.querySelector('#ytCenterPrev').onclick = (e) => { e.stopPropagation(); showOverlay(overlay); callCtrl('prev'); };
@@ -570,7 +562,7 @@ setInterval(async () => {
         e.stopPropagation();
         showOverlay(overlay);
         const vid = document.getElementById('ttVideoPlayer');
-        const willPause = vid ? !vid.paused : !(window._roomState?.paused);
+        const willPause = vid ? !vid.paused : !(window._roomState && window._roomState.paused);
         window._manualPauseLock = willPause;
         if (vid) { willPause ? vid.pause() : vid.play().catch(() => {}); }
         const ic = willPause ? '\u25b6' : '\u23f8';
@@ -585,7 +577,7 @@ setInterval(async () => {
         e.stopPropagation();
         const vid = document.getElementById('ttVideoPlayer');
         if (!vid) return;
-        if (vid.webkitEnterFullscreen) { try { vid.webkitEnterFullscreen(); return; } catch (_) {} }
+        if (vid.webkitEnterFullscreen) { try { vid.webkitEnterFullscreen(); return; } catch (err) {} }
         if (vid.requestFullscreen) { vid.requestFullscreen().catch(() => {}); }
       };
 
@@ -609,16 +601,8 @@ setInterval(async () => {
         }
       };
 
-      const onZoneTap = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-        handleTap(e.clientX || (e.changedTouches && e.changedTouches[0]?.clientX) || 0);
-      };
-      gestureLayer.addEventListener('pointerup', onZoneTap);
-      overlay.addEventListener('pointerup', (e) => {
-        if (e.target === overlay) onZoneTap(e);
-      });
+      gestureLayer.onclick = (e) => { e.stopPropagation(); handleTap(e.clientX); };
+      overlay.onclick = (e) => { if (e.target === overlay) { e.stopPropagation(); handleTap(e.clientX); } };
     }
 
     const ov = document.getElementById('ytTouchOverlay');
