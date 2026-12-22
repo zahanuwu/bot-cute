@@ -437,19 +437,68 @@ setInterval(async () => {
   }, 800);
 })();
 
-
-// === SMOOTH PRELOAD & NO-STUTTER START ===
+// === FIX RE TIENG (MUTE VIDEO) & DONG BO DUNG VIDEO ===
 (function() {
   var lastSrc = "";
+  var localPause = null;
+  var lockUntil = 0;
+  var lastTap = 0;
+
+  function setIcons(paused) {
+    var ic = paused ? "\u25b6" : "\u23f8";
+    ["fpPauseBtn", "miniPauseBtn"].forEach(function(id) {
+      var b = document.getElementById(id);
+      if (b && b.textContent.trim() !== ic) b.textContent = ic;
+    });
+  }
+
+  document.addEventListener("click", function(e) {
+    var btn = e.target.closest("#fpPauseBtn, #miniPauseBtn");
+    if (!btn) return;
+    if (Date.now() - lastTap < 500) return;
+    lastTap = Date.now();
+    var st = window._roomState;
+    var cur = localPause !== null ? localPause : !!(st && st.paused);
+    localPause = !cur;
+    lockUntil = Date.now() + 2500;
+    setIcons(localPause);
+    var v = document.getElementById("ttVideoPlayer") || document.querySelector("video");
+    if (v) {
+      v.muted = true;
+      v.volume = 0;
+      if (localPause) v.pause();
+      else if (v.src && !v.ended) v.play().catch(function(){});
+    }
+  }, true);
+
   setInterval(function() {
     var v = document.getElementById("ttVideoPlayer") || document.querySelector("video");
-    if (!v) return;
-    v.preload = "auto";
-    v.setAttribute("playsinline", "");
-    v.setAttribute("webkit-playsinline", "");
-    if (v.src && v.src !== lastSrc) {
-      lastSrc = v.src;
-      try { v.load(); } catch (e) {}
+    var st = window._roomState;
+    if (v) {
+      v.muted = true;
+      v.volume = 0;
+      v.loop = false;
+      v.preload = "auto";
+      if (v.src && v.src !== lastSrc) {
+        lastSrc = v.src;
+        localPause = false;
+      }
     }
-  }, 600);
+    if (!st || !st.current) {
+      localPause = true;
+      setIcons(true);
+      if (v && v.src) { v.pause(); v.removeAttribute("src"); v.load(); }
+      return;
+    }
+    if (Date.now() > lockUntil && typeof st.paused === "boolean") {
+      localPause = st.paused;
+    }
+    var p = localPause !== null ? localPause : !!st.paused;
+    setIcons(p);
+    if (v) {
+      if (p && !v.paused) v.pause();
+      else if (!p && v.paused && v.src && !v.ended && v.readyState >= 2) v.play().catch(function(){});
+    }
+  }, 300);
 })();
+
