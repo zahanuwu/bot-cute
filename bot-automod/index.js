@@ -304,8 +304,73 @@ const commands = [
       s.setName("sync-automod").setDescription("Đồng bộ danh sách từ cấm lên Discord AutoMod")
     )
 ];
+const GH_TOKEN = process.env.GITHUB_TOKEN;
+const GH_REPO = process.env.GITHUB_REPO || "zahanuwu/bot-cute";
+const GH_BRANCH = process.env.GITHUB_BRANCH || "bot-state";
+const GH_CONFIG_PATH =
+  process.env.GITHUB_CONFIG_PATH || "bot-automod/state/config.json";
 
+let githubConfigSha = null;
+let saveTimer = null;
+
+async function loadConfigFromGitHub() {
+  if (!GH_TOKEN) return;
+  const url = `https://api.github.com/repos/${GH_REPO}/contents/${GH_CONFIG_PATH}?ref=${GH_BRANCH}`;
+  const res = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${GH_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "bot-automod",
+    },
+  }).catch(() => null);
+
+  if (!res || !res.ok) return;
+  const data = await res.json();
+  githubConfigSha = data.sha;
+
+  const decoded = Buffer.from(data.content, "base64").toString("utf8");
+  const remoteConfig = JSON.parse(decoded);
+  config = { ...config, ...remoteConfig };
+  console.log("[bot-automod] Đã tải config từ GitHub branch:", GH_BRANCH);
+}
+
+function saveConfigToGitHub() {
+  if (!GH_TOKEN) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const url = `https://api.github.com/repos/${GH_REPO}/contents/${GH_CONFIG_PATH}`;
+    const content = Buffer.from(
+      JSON.stringify(config, null, 2),
+      "utf8"
+    ).toString("base64");
+
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${GH_TOKEN}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "User-Agent": "bot-automod",
+      },
+      body: JSON.stringify({
+        message: "chore(automod): save config state",
+        content,
+        branch: GH_BRANCH,
+        ...(githubConfigSha ? { sha: githubConfigSha } : {}),
+      }),
+    }).catch(() => null);
+
+    if (res && res.ok) {
+      const data = await res.json();
+      githubConfigSha = data.content?.sha || githubConfigSha;
+      console.log("[bot-automod] Đã lưu config lên GitHub.");
+    } else {
+      console.error("[bot-automod] Lưu config lên GitHub thất bại.");
+    }
+  }, 1500);
+}
 client.once("clientReady", async () => {
+await loadConfigFromGitHub();  
   const { token, clientId, guildId } = getAuthEnv();
   if (token && clientId && guildId) {
     const rest = new REST({ version: "10" }).setToken(token);
