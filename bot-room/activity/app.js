@@ -66,7 +66,7 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
     if (yid && ytBox) {
       if (fpImg) fpImg.style.display = 'none';
       ytBox.style.cssText = 'width:100%;height:100%;display:block;position:relative;z-index:20';
-      const embedUrl = `https://youtube-nocookie.com{yid}?autoplay=1&mute=1&playsinline=1&rel=0&controls=1`;
+      const embedUrl = "https://youtube-nocookie.com" + "/embed/" + yid + "?autoplay=1&mute=1&playsinline=1&rel=0&controls=1";
       if (lastVideoId !== embedUrl) {
         lastVideoId = embedUrl;
         ytBox.innerHTML = `<iframe src="${embedUrl}" style="width:100%;height:100%;border:0;border-radius:14px" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
