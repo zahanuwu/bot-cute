@@ -121,3 +121,51 @@
   <script src="app.js"></script>
 </body>
 </html>
+<style>
+@media (max-width: 280px), (max-height: 280px) {
+  body, html {
+    overflow: hidden !important;
+    background: #111 !important;
+  }
+  .bottom-nav, .nav-btn, #miniPlayer, .members-section, #membersRow,
+  .hero-sub, #heroSub, .badge, #listenerBadge, .room-header,
+  #syncTunerBar, button {
+    display: none !important;
+  }
+  #heroCover {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    object-fit: cover !important;
+    border-radius: 0 !important;
+    filter: brightness(0.75) !important;
+    z-index: 1 !important;
+  }
+  #ttVideoPlayer {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    object-fit: cover !important;
+    border-radius: 0 !important;
+    z-index: 5 !important;
+  }
+  #heroTitle, #fpTitle {
+    position: fixed !important;
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 10px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: #fff !important;
+    text-align: center !important;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.9) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    z-index: 10 !important;
+  }
+}
+</style>
