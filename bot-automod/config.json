@@ -4,12 +4,13 @@
   "embedColors": {
     "warn1": 16750266,
     "warn2": 16733525,
-    "warn3": 13369344,
-"delivery": {
-  "replyInChannel": true,
-  "autoDeleteEmbedSec": 0,
-  "deleteOriginalIfPresent": false
-}
+    "warn3": 13369344
+  },
+  "delivery": {
+    "replyInChannel": true,
+    "autoDeleteEmbedSec": 0,
+    "deleteOriginalIfPresent": false
+  },
   "escalation": {
     "windowMinutes": 30,
     "warn2TimeoutSec": 300,
