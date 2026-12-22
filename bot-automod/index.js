@@ -209,8 +209,9 @@ function buildPanelPayload() {
       .setStyle(config.toggles.checkAutoModExecution ? ButtonStyle.Success : ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId("am_toggle_reply")
-      .setLabel(`Reply embed: ${config.delivery.replyInChannel ? "BẬT" : "TẮT"}`)
-      .setStyle(config.delivery.replyInChannel ? ButtonStyle.Success : ButtonStyle.Secondary)
+      .setLabel(`Reply embed: ${config.delivery.replyInChannel ? "ON" : "OFF"}`)
+      .setStyle(config.delivery.replyInChannel ? ButtonStyle.Success : ButtonStyle.Secondary),
+    antiRaid.buildPanelButton()
   );
 
   return { embeds: [embed], components: [rowLog, rowBypassCh, rowBypassRole, rowButtons] };
