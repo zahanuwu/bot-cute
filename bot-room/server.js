@@ -122,6 +122,8 @@ function startWebServer(client) {
 
     res.json({
       current: sharedState.getTrack(channelId),
+      paused: !!(player && player.paused),
+      position: player ? (player.position || 0) : 0,
       listeners,
       upNext,
       recentlyPlayed: db.musicStats.recentlyPlayed.slice(0, 15),

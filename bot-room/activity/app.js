@@ -366,3 +366,47 @@ setInterval(async () => {
     }
   }, 800);
 })();
+
+
+// === FIX DONG BO NUT NGOAI & YEUTUBE/SPOTIFY DISPLAY ===
+(function() {
+  var lastVidKey = "";
+  function applyState() {
+    var s = window._roomState;
+    if (!s) return;
+    var isPaused = !!s.paused;
+    var ic = isPaused ? "▶" : "⏸";
+    ["fpPauseBtn", "miniPauseBtn"].forEach(function(id) {
+      var b = document.getElementById(id);
+      if (b && b.dataset.syncIc !== ic) { b.dataset.syncIc = ic; b.textContent = ic; }
+    });
+    var vids = document.querySelectorAll("video");
+    for (var i = 0; i < vids.length; i++) {
+      var v = vids[i];
+      v.muted = true; v.volume = 0; v.loop = false;
+      if (isPaused || !s.current) { if (!v.paused) v.pause(); }
+      else if (v.src && !v.ended && v.paused && v.readyState >= 2) { v.play().catch(function(){}); }
+    }
+    var cur = s.current;
+    var ytBox = document.getElementById("ytPlayer");
+    if (!ytBox) return;
+    var rawStr = ((cur && cur.uri) || "") + " " + ((cur && cur.identifier) || "");
+    var isTT = !!(cur && (cur.isTikTok || /tiktok|tikwm|tt_/i.test(rawStr)));
+    if (isTT) { return; }
+    var ytMatch = rawStr.match(/(?:youtube\.com\/watch\?v=|youtu\.he\/)[a-zA-Z0-9_-]{11}/);
+    var ytId = ytMatch ? ytMatch[0].slice(-11) : (cur && cur.identifier && /^[a-zA-Z0-9_-]{11}$/.test(cur.identifier) && !/spotify/i.test(cur.uri || "") ? cur.identifier : "");
+    var key = cur ? (ytId || (co + "cover:" + (cur.artworkUrl || ""))) : "empty";
+    if (key === lastVidKey) return;
+    lastVidKey = key;
+    ytBox.style.display = "block";
+    if (ytId) {
+      ytBox.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + ytId + '?autoplay=1&mute=1&playsinline=1&rel=0" style="width:100%;height:260px;border:0;border-radius:14px;" allow="autoplay; encrypted-media" allowfullscreen></iframe>';
+    } else if (cur && cur.artworkUrl) {
+      var imgSrc = "/api/img?url=" + encodeURIComponent(cur.artworkUrl);
+      ytBox.innerHTML = '<div style="width:100%;height:260px;display:flex;justify-content:center;align-items:center;background:#181a24;border-radius:14px;overflow:hidden;"><img src="' + imgSrc + '" style="width:190px;height:190px;object-fit:cover;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,0.6);" /></div>';
+    } else {
+      ytBox.innerHTML = "";
+    }
+  }
+  setInterval(applyState, 400);
+})();
