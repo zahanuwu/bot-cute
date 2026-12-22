@@ -609,15 +609,16 @@ setInterval(async () => {
         }
       };
 
-      gestureLayer.addEventListener('click', (e) => { e.stopPropagation(); handleTap(e.clientX); });
-      gestureLayer.addEventListener('touchend', (e) => {
-        if (e.changedTouches && e.changedTouches.length === 1) {
-          e.preventDefault();
-          e.stopPropagation();
-          handleTap(e.changedTouches[0].clientX);
-        }
-      }, { passive: false });
-      overlay.addEventListener('click', (e) => { if (e.target === overlay) { e.stopPropagation(); handleTap(e.clientX); } });
+      const onZoneTap = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+        handleTap(e.clientX || (e.changedTouches && e.changedTouches[0]?.clientX) || 0);
+      };
+      gestureLayer.addEventListener('pointerup', onZoneTap);
+      overlay.addEventListener('pointerup', (e) => {
+        if (e.target === overlay) onZoneTap(e);
+      });
     }
 
     const ov = document.getElementById('ytTouchOverlay');
