@@ -19,7 +19,10 @@ const {
   ChannelSelectMenuBuilder,
   RoleSelectMenuBuilder,
   ChannelType,
-  MessageFlags
+  MessageFlags,
+  AutoModerationRuleTriggerType,
+  AutoModerationRuleEventType,
+  AutoModerationActionType
 } = require("discord.js");
 const { findAllKeywordMatches } = require("./detector");
 
@@ -430,30 +433,68 @@ client.on("interactionCreate", async (interaction) => {
       keywords.rules.map((r) => `• \`${r.banned}\` → \`${r.allowed}\``).join("\n") || "Trống";
     return interaction.reply({ content: lines.slice(0, 1900), flags: MessageFlags.Ephemeral });
   }
-  if (sub === "sync-automod") {
-    const guild = interaction.guild;
-    if (!guild) return;
-    const terms = keywords.rules.flatMap((r) => [r.banned, ...(r.aliases || [])]).filter(Boolean);
-    const rules = await guild.autoModerationRules.fetch().catch(() => null);
-    const target = rules?.find((r) => r.name === "G&I Keyword Guard");
-    const payload = {
-      name: "G&I Keyword Guard",
-      eventType: 1,
-      triggerType: 4,
-      triggerMetadata: { keywordFilter: terms.slice(0, 100) },
-      actions: [
-        {
-          type: 1,
-          metadata: { customMessage: "Vui lòng viết tắt hoặc lách tên mặt hàng theo quy định G&I." }
-        }
-      ],
-      enabled: true
-    };
-    if (target) await target.edit(payload);
-    else await guild.autoModerationRules.create(payload);
-    return interaction.reply({ content: `Đã đồng bộ ${terms.length} từ lên AutoMod.`, flags: MessageFlags.Ephemeral });
+if (sub === "sync-automod") {
+  const guild = interaction.guild;
+  if (!guild) return;
+
+  const rawTerms = keywords.rules.flatMap((r) => [
+    r.banned,
+    ...(Array.isArray(r.aliases) ? r.aliases : [])
+  ]);
+
+  const keywordFilter = Array.from(
+    new Set(
+      rawTerms
+        .map((t) => String(t || "").trim().toLowerCase())
+        .filter((t) => t.length >= 2 && t.length <= 60)
+    )
+  ).slice(0, 100);
+
+  const ruleName = "G&I Keyword Guard";
+  const customMessage =
+    "Vui lòng viết tắt hoặc lách tên mặt hàng theo quy định G&I.";
+
+  const rules = await guild.autoModerationRules.fetch().catch(() => null);
+  const customRules = rules
+    ? rules.filter(
+        (r) => r.triggerType === AutoModerationRuleTriggerType.Keyword
+      )
+    : [];
+
+  let target =
+    customRules.find((r) => r.name === ruleName) || customRules.first() || null;
+
+  const actions = [
+    {
+      type: AutoModerationActionType.BlockMessage,
+      metadata: { customMessage }
+    }
+  ];
+
+  if (target) {
+    await target.edit({
+      name: ruleName,
+      enabled: true,
+      triggerMetadata: { keywordFilter },
+      actions
+    });
+  } else {
+    target = await guild.autoModerationRules.create({
+      name: ruleName,
+      eventType: AutoModerationRuleEventType.MessageSend,
+      triggerType: AutoModerationRuleTriggerType.Keyword,
+      triggerMetadata: { keywordFilter },
+      actions,
+      enabled: true,
+      reason: "Sync Gain & I custom keywords"
+    });
   }
-});
+
+  return interaction.reply({
+    content: `Đã đồng bộ ${keywordFilter.length} từ vào rule tùy chỉnh **${target.name}**.`,
+    flags: MessageFlags.Ephemeral
+  });
+}
 
 const port = Number(process.env.PORT || 3002);
 http.createServer((_req, res) => res.end("ok")).listen(port);
