@@ -191,10 +191,20 @@ function startWebServer(client) {
     try {
       const id = (req.query.id || '').trim();
       if (!id) return res.status(400).end();
-      const rp = await fetch(`http://103.238.235.175:8089/?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`);
+      const rp = await fetch('http://103.238.235.175:8089/?url=' + encodeURIComponent('https://https://youtube.com' + id));
       const j = await rp.json();
-      if (!j.ok || !j.url) return res.status(582).end();
-      res.redirect('/api/tiktok-stream?url=' + encodeURIComponent(j.url));
+      if (!j.ok || !j.url) return res.status(502).json(j);
+      const headers = { 'User-Agent': 'Mozilla/5.0' };
+      if (req.headers.range) headers['Range'] = req.headers.range;
+      const upstream = await fetch(j.url, { headers });
+      res.status(upstream.status);
+      ['content-type', 'content-length', 'content-range', 'accept-ranges'].forEach(h => {
+        const v = upstream.headers.get(h);
+        if (v) res.setHeader(h, v);
+      });
+      if (!upstream.headers.get('content-type')) res.setHeader('Content-Type', 'video/mp4');
+      const { Readable } = await import('stream');
+      Readable.fromWeb(upstream.body).pipe(res);
     } catch (e) { res.status(502).end(); }
   });
 app.get(['/api/tiktok-stream', '/api/tiktok-stream/video.mp4'], async (req, res) => {
