@@ -495,6 +495,7 @@ if (sub === "sync-automod") {
     flags: MessageFlags.Ephemeral
   });
 }
+}
 
 const port = Number(process.env.PORT || 3002);
 http.createServer((_req, res) => res.end("ok")).listen(port);
