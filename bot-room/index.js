@@ -21,13 +21,27 @@ async function ensureYtDlp() {
 async function resolveTikTokDirect(rawUrl) {
   lastTikTokDebug = '';
   if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.includes('tiktok.com')) return null;
+  const cleanUrl = rawUrl.trim();
   try {
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 6000);
-    const api = new URL("/api/", "https://www.tikwm.com"); api.searchParams.set("url", rawUrl.trim());
-    const res = await fetch(api, { signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const t = setTimeout(() => ctrl.abort(), 7000);
+    const body = new URLSearchParams();
+    body.set('url', cleanUrl);
+    body.set('hd', '1');
+    const apiUrl = new URL('/api/', 'https://tikwm.com');
+    const res = await fetch(apiUrl.toString(), {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'Accept': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      },
+      body: body.toString()
+    });
     clearTimeout(t);
-    const json = await res.json();
+    const txt = await res.text();
+    const json = txt ? JSON.parse(txt) : null;
     const d = json && json.data;
     if (d && (d.play || d.wmplay)) {
       const videoUrl = d.play || d.wmplay;
@@ -42,7 +56,7 @@ async function resolveTikTokDirect(rawUrl) {
         isTikTok: true
       };
     }
-    lastTikTokDebug = 'TikWM empty: ' + (json && json.msg ? json.msg : 'no data');
+    lastTikTokDebug = 'TikWM: ' + (json && json.msg ? json.msg : ('HTTP ' + res.status));
   } catch (e) {
     lastTikTokDebug = 'TikWM Err: ' + e.message;
   }
