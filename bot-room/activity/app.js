@@ -437,3 +437,19 @@ setInterval(async () => {
   }, 800);
 })();
 
+
+// === SMOOTH PRELOAD & NO-STUTTER START ===
+(function() {
+  var lastSrc = "";
+  setInterval(function() {
+    var v = document.getElementById("ttVideoPlayer") || document.querySelector("video");
+    if (!v) return;
+    v.preload = "auto";
+    v.setAttribute("playsinline", "");
+    v.setAttribute("webkit-playsinline", "");
+    if (v.src && v.src !== lastSrc) {
+      lastSrc = v.src;
+      try { v.load(); } catch (e) {}
+    }
+  }, 600);
+})();
