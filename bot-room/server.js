@@ -191,12 +191,9 @@ function startWebServer(client) {
     try {
       const id = (req.query.id || '').trim();
       if (!id) return res.status(400).end();
-      const rp = await fetch('http://103.238.235.175:8089/?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id));
-      const j = await rp.json();
-      if (!j.ok || !j.url) return res.status(502).json(j);
       const headers = { 'User-Agent': 'Mozilla/5.0' };
       if (req.headers.range) headers['Range'] = req.headers.range;
-      const upstream = await fetch(j.url, { headers });
+      const upstream = await fetch('http://103.238.235.175:8089/stream?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id), { headers });
       res.status(upstream.status);
       ['content-type', 'content-length', 'content-range', 'accept-ranges'].forEach(h => {
         const v = upstream.headers.get(h);
