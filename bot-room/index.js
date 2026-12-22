@@ -22,43 +22,76 @@ async function resolveTikTokDirect(rawUrl) {
   lastTikTokDebug = '';
   if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.includes('tiktok.com')) return null;
   const cleanUrl = rawUrl.trim();
+  const ua = 'Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36';
+
+  // Cách 1: Lấy thẳng luồng video từ trang TikTok gốc (vượt 403 TikWM, tốc độ ~1s)
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 7000);
-    const body = new URLSearchParams();
-    body.set('url', cleanUrl);
-    body.set('hd', '1');
-    const apiUrl = new URL('/api/', 'https://tikwm.com');
-    const res = await fetch(apiUrl.toString(), {
-      method: 'POST',
+    const res = await fetch(cleanUrl, {
+      redirect: 'follow',
       signal: ctrl.signal,
       headers: {
-        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-        'Accept': 'application/json',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-      },
-      body: body.toString()
+        'User-Agent': ua,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8'
+      }
     });
     clearTimeout(t);
-    const txt = await res.text();
-    const json = txt ? JSON.parse(txt) : null;
-    const d = json && json.data;
+    const html = await res.text();
+    const m = html.match(/<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/);
+    if (m && m[1]) {
+      const data = JSON.parse(m[1]);
+      const item = data?.__DEFAULT_SCOPE__?.['webapp.video-detail']?.itemInfo?.itemStruct;
+      const playAddr = item?.video?.playAddr || item?.video?.downloadAddr || item?.video?.bitrateInfo?.[0]?.PlayAddr?.UrlList?.[0];
+      if (playAddr) {
+        const cleanTitle = (item?.desc || 'Video TikTok').replace(/[\[\]()\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 85) || 'Video TikTok';
+        return {
+          title: cleanTitle,
+          author: item?.author?.nickname || item?.author?.uniqueId || 'TikTok',
+          uri: playAddr,
+          identifier: 'tt_' + (item?.id || Date.now()),
+          artworkUrl: item?.video?.cover || item?.video?.originCover || '',
+          duration: Math.round((item?.video?.duration || 15) * 1000),
+          isTikTok: true
+        };
+      }
+    }
+    lastTikTokDebug += 'DirectHTML: no video item; ';
+  } catch (e) {
+    lastTikTokDebug += 'DirectErr: ' + e.message + '; ';
+  }
+
+  // Cách 2: Dự phòng TikWM nếu cách 1 bị captcha
+  try {
+    const ctrl2 = new AbortController();
+    const t2 = setTimeout(() => ctrl2.abort(), 5000);
+    const body = new URLSearchParams();
+    body.set('url', cleanUrl);
+    const apiUrl = new URL('/api/', 'https://tikwm.com');
+    const r2 = await fetch(apiUrl.toString(), {
+      method: 'POST',
+      signal: ctrl2.signal,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': ua },
+      body: body.toString()
+    });
+    clearTimeout(t2);
+    const j2 = await r2.json().catch(() => null);
+    const d = j2 && j2.data;
     if (d && (d.play || d.wmplay)) {
-      const videoUrl = d.play || d.wmplay;
-      const cleanTitle = (d.title || 'Video TikTok').replace(/[\[\]()\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 85) || 'Video TikTok';
       return {
-        title: cleanTitle,
+        title: (d.title || 'Video TikTok').replace(/[\[\]()\r\n]+/g, ' ').trim().slice(0, 85) || 'Video TikTok',
         author: (d.author && (d.author.nickname || d.author.unique_id)) || 'TikTok',
-        uri: videoUrl,
+        uri: d.play || d.wmplay,
         identifier: 'tt_' + (d.id || Date.now()),
-        artworkUrl: d.cover || d.origin_cover || '',
+        artworkUrl: d.cover || '',
         duration: Math.round((d.duration || 15) * 1000),
         isTikTok: true
       };
     }
-    lastTikTokDebug = 'TikWM: ' + (json && json.msg ? json.msg : ('HTTP ' + res.status));
-  } catch (e) {
-    lastTikTokDebug = 'TikWM Err: ' + e.message;
+    lastTikTokDebug += 'TikWM: HTTP ' + r2.status;
+  } catch (e2) {
+    lastTikTokDebug += 'TikWM: ' + e2.message;
   }
   return null;
 }
