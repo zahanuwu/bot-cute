@@ -479,24 +479,37 @@ setInterval(async () => {
 
 // ===== BỘ ĐIỀU KHIỂN VIDEO CHUẨN YOUTUBE (AN TOÀN TUYỆT ĐỐI) =====
 
+
 (function setupYouTubeStyleControls() {
   const callCtrl = (action, payload) => {
     if (typeof sendControl === 'function') sendControl(action, payload);
   };
-  let hideTimer = null, lastTapTime = 0, lastTapSide = '';
+  let hideTimer = null, lastTapTime = 0, lastTapSide = '', isPseudoFs = false;
+
   const showOverlay = (overlay) => {
     if (!overlay) return;
     overlay.style.opacity = '1';
     overlay.style.pointerEvents = 'auto';
     clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => { overlay.style.opacity = '0'; overlay.style.pointerEvents = 'none'; }, 3000);
+    hideTimer = setTimeout(() => {
+      overlay.style.opacity = '0';
+      overlay.style.pointerEvents = 'none';
+    }, 3000);
   };
+
+  const hideOverlay = (overlay) => {
+    if (!overlay) return;
+    overlay.style.opacity = '0';
+    overlay.style.pointerEvents = 'none';
+    clearTimeout(hideTimer);
+  };
+
   const showSeekBadge = (wrap, text, side) => {
     let badge = document.getElementById('ytSeekBadge');
     if (!badge) {
       badge = document.createElement('div');
       badge.id = 'ytSeekBadge';
-      badge.style.cssText = 'position:absolute;top:50%;transform:translateY(-50%);z-index:99999;padding:10px 16px;border-radius:999px;background:rgba(0,0,0,0.82);color:#fff;font-weight:700;font-size:15px;pointer-events:none;transition:opacity 0.25s;';
+      badge.style.cssText = 'position:absolute;top:50%;transform:translateY(-50%);z-index:99999;padding:10px 16px;border-radius:999px;background:rgba(0,0,0,0.85);color:#fff;font-weight:700;font-size:15px;pointer-events:none;transition:opacity 0.25s;';
       wrap.appendChild(badge);
     }
     badge.style.left = side === 'left' ? '12%' : 'auto';
@@ -506,6 +519,7 @@ setInterval(async () => {
     clearTimeout(badge._t);
     badge._t = setTimeout(() => { badge.style.opacity = '0'; }, 750);
   };
+
   const doSeekDelta = (wrap, deltaSec) => {
     const v = document.getElementById('ttVideoPlayer');
     const st = window._roomState || {};
@@ -516,9 +530,32 @@ setInterval(async () => {
       try { v.currentTime = Math.max(0, Math.min(v.duration - 0.5, nextPos / 1000)); } catch (e) {}
     }
     callCtrl('seek', { position: Math.round(nextPos) });
-    showSeekBadge(wrap, deltaSec < 0 ? '⏪ -10s' : '⏩ +10s', deltaSec < 0 ? 'left' : 'right');
+    showSeekBadge(wrap, deltaSec < 0 ? '\u23ea -10s' : '\u23e9 +10s', deltaSec < 0 ? 'left' : 'right');
   };
-  const handleVideoTap = (clientX) => {
+
+  const toggleFullscreenMode = (wrap, vid) => {
+    if (vid && vid.webkitEnterFullscreen) {
+      try { vid.webkitEnterFullscreen(); return; } catch (e) {}
+    }
+    if (wrap && wrap.requestFullscreen && !document.fullscreenElement) {
+      wrap.requestFullscreen().catch(() => {});
+      return;
+    }
+    isPseudoFs = !isPseudoFs;
+    if (isPseudoFs) {
+      wrap.dataset.origStyle = wrap.getAttribute('style') || '';
+      wrap.style.cssText = 'position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;max-width:none !important;max-height:none !important;z-index:999999 !important;background:#000 !important;border-radius:0 !important;margin:0 !important;';
+      if (vid) {
+        vid.style.width = '100%';
+        vid.style.height = '100%';
+        vid.style.objectFit = 'contain';
+      }
+    } else {
+      wrap.setAttribute('style', wrap.dataset.origStyle || 'position:relative;');
+    }
+  };
+
+  const handleSingleOrDoubleTap = (clientX) => {
     const v = document.getElementById('ttVideoPlayer');
     const wrap = v ? v.parentElement : null;
     const overlay = document.getElementById('ytTouchOverlay');
@@ -527,90 +564,101 @@ setInterval(async () => {
     const x = clientX || (rect.left + rect.width / 2);
     const side = (x - rect.left) < rect.width / 2 ? 'left' : 'right';
     const now = Date.now();
-    if (now - lastTapTime < 340 && lastTapSide === side) {
+    const diff = now - lastTapTime;
+
+    // Chỉ tính là chạm đúp 2 lần khi khoảng cách giữa 2 lần chạm từ 70ms đến 320ms
+    if (diff >= 70 && diff <= 320 && lastTapSide === side) {
       lastTapTime = 0;
+      lastTapSide = '';
       doSeekDelta(wrap, side === 'left' ? -10 : 10);
-    } else {
+    } else if (diff > 320 || lastTapTime === 0) {
       lastTapTime = now;
       lastTapSide = side;
       if (overlay.style.opacity === '1') {
-        overlay.style.opacity = '0';
-        overlay.style.pointerEvents = 'none';
-        clearTimeout(hideTimer);
+        hideOverlay(overlay);
       } else {
         showOverlay(overlay);
       }
     }
   };
-  document.addEventListener('touchend', (e) => {
-    if (e.target && e.target.closest && e.target.closest('button')) return;
-    const v = document.getElementById('ttVideoPlayer');
-    const wrap = v ? v.parentElement : null;
-    if (!v || !wrap || v.style.display === 'none') return;
-    const t = e.changedTouches && e.changedTouches[0];
-    if (!t) return;
-    const r = wrap.getBoundingClientRect();
-    if (t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom) {
-      handleVideoTap(t.clientX);
-    }
-  }, true);
-  document.addEventListener('click', (e) => {
+
+  // Chỉ dùng 1 sự kiện pointerup duy nhất để không bao giờ bị bắn kép 2 lần khi chạm 1 lần trên iPhone
+  document.addEventListener('pointerup', (e) => {
     if (e.target && e.target.closest && e.target.closest('button')) return;
     const v = document.getElementById('ttVideoPlayer');
     const wrap = v ? v.parentElement : null;
     if (!v || !wrap || v.style.display === 'none') return;
     const r = wrap.getBoundingClientRect();
     if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
-      handleVideoTap(e.clientX);
+      handleSingleOrDoubleTap(e.clientX);
     }
   }, true);
+
   setInterval(() => {
     const v = document.getElementById('ttVideoPlayer');
     const wrap = v ? v.parentElement : null;
     const oldRow = document.querySelector('#fullPlayer .controls-row');
     const tunerEl = document.getElementById('syncTunerBar');
     if (tunerEl) tunerEl.style.display = 'none';
+
     if (!v || !wrap || v.style.display === 'none') {
       const ov = document.getElementById('ytTouchOverlay');
       if (ov) ov.style.display = 'none';
       if (oldRow) oldRow.style.display = 'flex';
       return;
     }
+
     const oldFs = document.getElementById('vidFsBtn');
     if (oldFs) oldFs.style.display = 'none';
     if (oldRow) oldRow.style.display = 'none';
-    wrap.style.position = 'relative';
+    if (!isPseudoFs) wrap.style.position = 'relative';
+
     let overlay = document.getElementById('ytTouchOverlay');
     if (!overlay) {
       overlay = document.createElement('div');
       overlay.id = 'ytTouchOverlay';
       overlay.style.cssText = 'position:absolute;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;gap:28px;background:rgba(0,0,0,0.42);border-radius:14px;opacity:0;pointer-events:none;transition:opacity 0.25s ease;';
-      overlay.innerHTML = '<button id="ytCenterPrev" type="button" style="width:48px;height:48px;border-radius:50%;border:none;background:rgba(0,0,0,0.62);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23EE;</button><button id="ytCenterPlay" type="button" style="width:62px;height:62px;border-radius:50%;border:none;background:rgba(0,0,0,0.72);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23F8;</button><button id="ytCenterNext" type="button" style="width:48px;height:48px;border-radius:50%;border:none;background:rgba(0,0,0,0.62);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23ED;</button><button id="ytCenterFs" type="button" style="position:absolute;right:10px;bottom:10px;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);background:rgba(0,0,0,0.65);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x26F6;</button>';
+      overlay.innerHTML = '<button id="ytCenterPrev" type="button" style="width:48px;height:48px;border-radius:50%;border:none;background:rgba(0,0,0,0.68);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23EE;</button><button id="ytCenterPlay" type="button" style="width:62px;height:62px;border-radius:50%;border:none;background:rgba(0,0,0,0.78);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23F8;</button><button id="ytCenterNext" type="button" style="width:48px;height:48px;border-radius:50%;border:none;background:rgba(0,0,0,0.68);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;">&#x23ED;</button><button id="ytCenterFs" type="button" style="position:absolute;right:12px;bottom:12px;width:42px;height:42px;border-radius:10px;border:1px solid rgba(255,255,255,0.35);background:rgba(0,0,0,0.75);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:10000;">&#x26F6;</button>';
       wrap.appendChild(overlay);
-      overlay.querySelector('#ytCenterPrev').onclick = (e) => { e.stopPropagation(); showOverlay(overlay); callCtrl('prev'); };
-      overlay.querySelector('#ytCenterPlay').onclick = (e) => {
-        e.stopPropagation();
+
+      const bindBtn = (id, fn) => {
+        const b = overlay.querySelector(id);
+        if (!b) return;
+        b.addEventListener('pointerup', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          fn(e);
+        });
+      };
+
+      bindBtn('#ytCenterPrev', () => { showOverlay(overlay); callCtrl('prev'); });
+      bindBtn('#ytCenterPlay', () => {
         showOverlay(overlay);
         const vid = document.getElementById('ttVideoPlayer');
         const willPause = vid ? !vid.paused : !(window._roomState && window._roomState.paused);
         window._manualPauseLock = willPause;
         if (vid) { willPause ? vid.pause() : vid.play().catch(() => {}); }
-        const ic = willPause ? '▶' : '⏸';
-        ['fpPauseBtn', 'miniPauseBtn', 'ytCenterPlay'].forEach(pid => { const el = document.getElementById(pid); if (el) el.textContent = ic; });
+        const ic = willPause ? '\u25b6' : '\u23f8';
+        ['fpPauseBtn', 'miniPauseBtn', 'ytCenterPlay'].forEach(pid => {
+          const el = document.getElementById(pid);
+          if (el) el.textContent = ic;
+        });
         callCtrl('togglePause');
-      };
-      overlay.querySelector('#ytCenterNext').onclick = (e) => { e.stopPropagation(); showOverlay(overlay); callCtrl('skip'); };
-      overlay.querySelector('#ytCenterFs').onclick = (e) => {
-        e.stopPropagation();
+      });
+      bindBtn('#ytCenterNext', () => { showOverlay(overlay); callCtrl('skip'); });
+      bindBtn('#ytCenterFs', () => {
         const vid = document.getElementById('ttVideoPlayer');
-        if (!vid) return;
-        if (vid.webkitEnterFullscreen) { try { vid.webkitEnterFullscreen(); return; } catch (err) {} }
-        if (vid.requestFullscreen) { vid.requestFullscreen().catch(() => {}); }
-      };
+        toggleFullscreenMode(wrap, vid);
+        showOverlay(overlay);
+      });
     }
+
     overlay.style.display = 'flex';
     const isPaused = window._roomState ? !!window._roomState.paused : v.paused;
-    const ic = isPaused ? '▶' : '⏸';
-    ['fpPauseBtn', 'miniPauseBtn', 'ytCenterPlay'].forEach(pid => { const el = document.getElementById(pid); if (el && el.textContent !== ic) el.textContent = ic; });
+    const ic = isPaused ? '\u25b6' : '\u23f8';
+    ['fpPauseBtn', 'miniPauseBtn', 'ytCenterPlay'].forEach(pid => {
+      const el = document.getElementById(pid);
+      if (el && el.textContent !== ic) el.textContent = ic;
+    });
   }, 500);
 })();
