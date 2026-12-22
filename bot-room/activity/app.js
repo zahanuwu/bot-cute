@@ -70,6 +70,22 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
         ttVid.muted = true;
         ttVid.loop = true;
         wrap.appendChild(ttVid);
+          if (!document.getElementById('vidFsBtn')) {
+            const fsBtn = document.createElement('button');
+            fsBtn.id = 'vidFsBtn';
+            fsBtn.type = 'button';
+            fsBtn.innerHTML = '&#x26F6;';
+            fsBtn.title = 'Toàn màn hình';
+            fsBtn.style.cssText = 'position:absolute;right:10px;bottom:10px;z-index:30;width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,0.28);background:rgba(0,0,0,0.68);color:#fff;font-size:19px;display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(6px)';
+            fsBtn.onclick = (e) => {
+              e.stopPropagation();
+              if (!ttVid) return;
+              if (ttVid.webkitEnterFullscreen) { try { ttVid.webkitEnterFullscreen(); return; } catch (_) {} }
+              if (ttVid.requestFullscreen) { ttVid.requestFullscreen().catch(() => {}); }
+            };
+            wrap.style.position = 'relative';
+            wrap.appendChild(fsBtn);
+          }
       }
       if (fpImg) fpImg.style.display = 'none';
         ttVid.setAttribute('webkit-playsinline', '');
@@ -78,12 +94,12 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
         ttVid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;border-radius:14px;display:block;z-index:20';
       const streamUrl = `/api/yt-stream?id=${yid}`;
       ttVid.onerror = () => {
-        ttVid.style.display = 'none';
+        ttVid.style.display = 'none'; const _fsb = document.getElementById('vidFsBtn'); if (_fsb) _fsb.style.display = 'none';
         if (fpImg) { fpImg.src = cover; fpImg.style.display = 'block'; }
       };
       ttVid.onloadeddata = () => {
         if (fpImg) fpImg.style.display = 'none';
-        ttVid.style.display = 'block';
+        ttVid.style.display = 'block'; const _fsb = document.getElementById('vidFsBtn'); if (_fsb) _fsb.style.display = 'flex';
       };
       if (lastVideoId !== streamUrl) {
         lastVideoId = streamUrl;
@@ -94,12 +110,12 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
       }
     } else {
       lastVideoId = '';
-      if (ttVid) { try { ttVid.pause(); } catch(e){} ttVid.style.display = 'none'; }
+      if (ttVid) { try { ttVid.pause(); } catch(e){} ttVid.style.display = 'none'; const _fsb = document.getElementById('vidFsBtn'); if (_fsb) _fsb.style.display = 'none'; }
       if (fpImg) { fpImg.src = cover; fpImg.style.display = 'block'; }
     }
   } else if (!cur) {
     lastVideoId = '';
-    if (ttVid) { try { ttVid.pause(); } catch(e){} ttVid.style.display = 'none'; }
+    if (ttVid) { try { ttVid.pause(); } catch(e){} ttVid.style.display = 'none'; const _fsb = document.getElementById('vidFsBtn'); if (_fsb) _fsb.style.display = 'none'; }
     if (fpImg) { fpImg.src = cover; fpImg.style.display = 'block'; }
   }
 
@@ -127,7 +143,7 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
     if (ttVid) {
       ttVid.controls = false;
       ttVid.removeAttribute('controls');
-      ttVid.style.display = 'block'; const _fc = document.getElementById('fpCoverImg'); if (_fc) _fc.style.display = 'none';
+      ttVid.style.display = 'block'; const _fsb = document.getElementById('vidFsBtn'); if (_fsb) _fsb.style.display = 'flex'; const _fc = document.getElementById('fpCoverImg'); if (_fc) _fc.style.display = 'none';
       const streamSrc = mFile ? mFile[1] : `/api/tiktok-stream?url=${encodeURIComponent(cur.uri || '')}`;
       if (lastVideoId !== streamSrc) {
         lastVideoId = streamSrc;
@@ -137,7 +153,7 @@ function updateUI(s) { window._roomState = s; window._roomStateAt = Date.now();
       }
     }
   } else if (!yid) {
-    if (ttVid) { try { ttVid.pause(); } catch (e) {} ttVid.style.display = 'none'; }
+    if (ttVid) { try { ttVid.pause(); } catch (e) {} ttVid.style.display = 'none'; const _fsb = document.getElementById('vidFsBtn'); if (_fsb) _fsb.style.display = 'none'; }
     if (wrap) {
       wrap.querySelectorAll('iframe, #ytPlayer').forEach(el => { el.style.display = 'none'; });
     }
@@ -177,7 +193,7 @@ if (false) {
             ttVid.dataset.retried = '1';
             setTimeout(function() { ttVid.src = _r + '&t=' + Date.now(); ttVid.load(); ttVid.play().catch(function(){}); }, 2500);
           } else {
-            ttVid.style.display = 'none';
+            ttVid.style.display = 'none'; const _fsb = document.getElementById('vidFsBtn'); if (_fsb) _fsb.style.display = 'none';
             if (_fc) { _fc.style.display = 'block'; }
           }
         };
