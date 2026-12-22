@@ -18,7 +18,9 @@
   },
   "bypass": {
     "channelIds": [],
-    "roleIds": []
+    "roleIds": [
+      "1583129941053014056"
+    ]
   },
   "toggles": {
     "checkMessageUpdate": true,
