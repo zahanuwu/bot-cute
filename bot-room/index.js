@@ -24,7 +24,7 @@ async function resolveTikTokDirect(rawUrl) {
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 6000);
-    const api = 'https://https://tikwm.com' + encodeURIComponent(rawUrl.trim());
+    const api = new URL("/api/", "https://www.tikwm.com"); api.searchParams.set("url", rawUrl.trim());
     const res = await fetch(api, { signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0' } });
     clearTimeout(t);
     const json = await res.json();
