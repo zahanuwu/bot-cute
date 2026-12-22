@@ -11,6 +11,7 @@ function runBot(dir, customPort) {
   });
 }
 
-// bot-welcome chạy cổng nội bộ 3001, nhường cổng chính của Render (10000) cho bot-room
+// bot-welcome chạy cổng nội bộ 3001, bot-automod chạy 3002, nhường cổng chính của Render cho bot-room
 runBot("bot-welcome", 3001);
+runBot("bot-automod", 3002);
 runBot("bot-room");
