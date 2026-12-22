@@ -451,6 +451,7 @@ client.on("autoModerationActionExecution", async (execution) => {
 });
 
 client.on("interactionCreate", async (interaction) => {
+  if (await antiRaid.handleInteraction(interaction)) return;
   if (interaction.isChatInputCommand() && interaction.commandName === "automod-panel") {
     return interaction.reply({ ...buildPanelPayload(), flags: MessageFlags.Ephemeral });
   }
