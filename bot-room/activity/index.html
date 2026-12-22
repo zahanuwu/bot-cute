@@ -111,7 +111,7 @@
   </nav>
   <div id="fullPlayer" class="full-player">
     <div style="display:flex;justify-content:space-between;align-items:center"><button class="btn-icon" onclick="closeFullPlayer()">⌄</button><span style="font-size:0.8rem;font-weight:700;color:var(--accent)">TRÌNH PHÁT ĐỒNG BỘ</span><button class="btn-icon" onclick="sendControl('toggleLike')">🤍</button></div>
-    <div class="video-wrap"><div id="ytPlayer"></div></div>
+    <div class="video-wrap" style="position:relative;display:flex;align-items:center;justify-content:center;background:#161822"><div id="ytPlayer" style="display:none"></div><img id="fpCoverImg" src="" style="width:190px;height:190px;object-fit:cover;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,0.45);display:block"></div>
     <div style="text-align:center"><h3 id="fpTitle" style="font-size:1.05rem;margin-bottom:4px">Chưa có bài hát</h3><p id="fpAuthor" style="font-size:0.82rem;color:var(--muted)">—</p></div>
     <div class="controls-row"><button class="btn-icon" onclick="sendControl('prev')">⏮️</button><button id="fpPauseBtn" class="btn-icon btn-accent" style="width:52px;height:52px;font-size:1.2rem" onclick="sendControl('togglePause')">▶️</button><button class="btn-icon" onclick="sendControl('skip')">⏭️</button><button class="btn-icon" onclick="sendControl('stop')">⏹️</button></div>
   </div>

@@ -59,7 +59,7 @@ function startWebServer(client) {
   });
   app.get('/app.js', (req, res) => {
     let js = fs.readFileSync(path.join(__dirname, 'activity', 'app.js'), 'utf8');
-    js = js.replace(/\.\s+/g, '.').replace(/!\s+/g, '!').replace('https://discordapp.com{', 'https://discordapp.com{');
+    res.set('Cache-Control', 'no-store');
     res.type('application/javascript').send(js);
   });
   app.use(express.static(path.join(__dirname, 'activity')));
