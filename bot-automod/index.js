@@ -219,7 +219,7 @@ async function applyEscalation(member, strike) {
   }
 }
 
-async function handleViolation({ guild, channel, author, member, content, source, matches }) {
+async function handleViolation({ guild, channel, author, member, content, source, matches, autoDeleteSec }) {
   if (!guild || !author || author.bot) return;
   if (isBypassed(member, channel?.id)) return;
 
@@ -238,11 +238,22 @@ async function handleViolation({ guild, channel, author, member, content, source
 
   const embed = buildGainEmbed({ bannedWords, allowedWords, strike });
 
-  if (config.delivery?.replyInChannel && channel?.send) {
-    const sent = await channel.send({ content: `<@${author.id}>`, embeds: [embed] }).catch(() => null);
-    const ttl = (config.delivery?.autoDeleteEmbedSec || 0) * 1000;
-    if (sent && ttl > 0) setTimeout(() => sent.delete().catch(() => {}), ttl);
-  }
+let sent = null;
+if (config.delivery?.replyInChannel && channel?.isTextBased()) {
+  sent = await channel.send({
+    content: `<@${author.id}>`,
+    embeds: [embed]
+  }).catch(() => null);
+}
+
+const deleteSec = Number(
+  autoDeleteSec ?? config.delivery?.autoDeleteEmbedSec ?? 5
+);
+if (sent && deleteSec > 0) {
+  setTimeout(() => {
+    sent.delete().catch(() => null);
+  }, deleteSec * 1000);
+}
 
   const logChannelId = config.logChannelId || process.env.KEYWORD_LOG_CHANNEL_ID;
   if (logChannelId) {
@@ -320,6 +331,7 @@ client.on("messageCreate", async (message) => {
     content: message.content,
     source: "messageCreate",
     matches
+    autoDeleteSec: Number(config.delivery?.autoDeleteEmbedSec ?? 5),
   });
 });
 
@@ -338,6 +350,7 @@ client.on("messageUpdate", async (_oldMsg, newMsg) => {
     content,
     source: "messageUpdate",
     matches
+    autoDeleteSec: Number(config.delivery?.autoDeleteEmbedSec ?? 5),
   });
 });
 
@@ -353,8 +366,10 @@ client.on("autoModerationActionExecution", async (execution) => {
     channel,
     author: member?.user || { id: execution.userId, bot: false },
     member,
+    autoDeleteSec: Number(config.delivery?.autoDeleteEmbedSec ?? 5),
     content: execution.content || execution.matchedContent || "",
     source: "automod"
+    autoDeleteSec: 5,
   });
 });
 
