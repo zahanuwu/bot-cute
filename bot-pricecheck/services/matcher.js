@@ -44,16 +44,30 @@ function normalizeText(s) {
 function matchByName(query, items = []) {
   const q = normalizeText(query);
   if (!q) return [];
+  const tokens = q.split(/\s+/).filter(Boolean);
   return items
     .map((item) => {
-      const name = normalizeText(item.name);
-      const id = normalizeText(item.id);
+      if (!item) return { item, score: 0 };
+      const pool = [
+        item.displayName,
+        item.name,
+        item.id,
+        item.skuId,
+        ...(Array.isArray(item.aliases) ? item.aliases : []),
+      ]
+        .map((v) => normalizeText(v))
+        .filter(Boolean);
+      if (!pool.length) return { item, score: 0 };
       let score = 0;
-      if (id === q || name === q) score = 1;
-      else if (name.includes(q) || id.includes(q)) score = 0.78;
+      if (pool.some((s) => s === q)) score = 1;
+      else if (pool.some((s) => s.includes(q))) score = 0.85;
+      else {
+        const hits = tokens.filter((t) => pool.some((s) => s.includes(t))).length;
+        score = tokens.length ? hits / tokens.length : 0;
+      }
       return { item, score };
     })
-    .filter((x) => x.score > 0)
+    .filter((x) => x.score >= 0.6)
     .sort((a, b) => b.score - a.score)
     .slice(0, 5);
 }

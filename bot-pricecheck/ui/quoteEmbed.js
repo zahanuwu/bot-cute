@@ -22,12 +22,13 @@ function cleanDecorName(item) {
 }
 
 function resolveItemLink(item) {
+  const sku = String(item?.skuId || "").match(/(\d{15,22})/) || String(item?.id || "").match(/(\d{15,22})/);
+  if (sku) return `https://discord.com/shop#itemSkuId=${sku[1]}`;
   const direct = String(item?.url || "").trim();
-  if (/^https?:\/\//i.test(direct)) return direct;
-  const skuMatch = String(item?.id || "").match(/(\d{17,20})/);
-  if (skuMatch) return `https://discord.com/shop#itemSkuId=${skuMatch[1]}`;
-  const img = String(item?.imageUrl || "").trim();
-  return /^https?:\/\//i.test(img) ? img : "";
+  if (/^https?:\/\/(?:www\.)?discord\.com\/shop/i.test(direct)) return direct;
+  const m = direct.match(/(?:itemSkuId|sku_id|skuId)[=:/-]?(\d{15,22})/i);
+  if (m) return `https://discord.com/shop#itemSkuId=${m[1]}`;
+  return "";
 }
 
 function resolveThumb(item) {
