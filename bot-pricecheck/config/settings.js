@@ -8,8 +8,7 @@ if (fs.existsSync(SETTINGS_PATH)) {
   try {
     fileConfig = JSON.parse(fs.readFileSync(SETTINGS_PATH, "utf8")) || {};
   } catch (err) {
-    console.error("[bot-pricecheck] Invalid settings.json, using defaults:", err.message);
-    fileConfig = {};
+    console.error("[bot-pricecheck] Invalid settings.json:", err.message);
   }
 }
 
@@ -19,22 +18,16 @@ function parseHexColor(input, fallbackHex = "#FF7EB6") {
   return Number.parseInt(clean, 16);
 }
 
-const rawCooldown = Number(
-  process.env.COOLDOWN_SECONDS ?? fileConfig.cooldownSeconds ?? 5
-);
+const rawCooldown = Number(process.env.COOLDOWN_SECONDS ?? fileConfig.cooldownSeconds ?? 5);
 const cooldownSeconds = Number.isFinite(rawCooldown) && rawCooldown >= 0 ? rawCooldown : 5;
-
 const rawGuildId = String(process.env.PRICECHECK_GUILD_ID || fileConfig.guildId || "").trim();
-const guildId = /^\d{17,20}$/.test(rawGuildId) ? rawGuildId : "";
 
 module.exports = {
   token: process.env.PRICECHECK_TOKEN || process.env.DISCORD_TOKEN,
-  guildId,
+  guildId: /^\d{17,20}$/.test(rawGuildId) ? rawGuildId : "",
   panelChannelId: process.env.PRICECHECK_CHANNEL_ID || fileConfig.panelChannelId || "",
-  ticketChannelUrl:
-    process.env.TICKET_CHANNEL_URL || fileConfig.ticketChannelUrl || "https://discord.com",
-  auditLogChannelId:
-    process.env.AUDIT_LOG_CHANNEL_ID || fileConfig.auditLogChannelId || "",
+  ticketChannelUrl: process.env.TICKET_CHANNEL_URL || fileConfig.ticketChannelUrl || "https://discord.com",
+  auditLogChannelId: process.env.AUDIT_LOG_CHANNEL_ID || fileConfig.auditLogChannelId || "",
   staffRoleIds: process.env.STAFF_ROLE_IDS
     ? process.env.STAFF_ROLE_IDS.split(",").map((s) => s.trim()).filter(Boolean)
     : Array.isArray(fileConfig.staffRoleIds)
