@@ -74,6 +74,14 @@
         "phở bò"
       ],
       "aliases": []
+    },
+    {
+      "banned": "telegram",
+      "allowed": [
+        "tele",
+        "tg"
+      ],
+      "aliases": []
     }
   ]
 }
