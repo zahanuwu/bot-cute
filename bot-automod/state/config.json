@@ -39,7 +39,7 @@
     "lockedChannels": []
   },
   "antiNuke": {
-    "enabled": true,
+    "enabled": false,
     "actionLimit": 3,
     "windowSec": 15,
     "punishment": "strip",
