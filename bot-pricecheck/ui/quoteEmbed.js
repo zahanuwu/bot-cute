@@ -86,7 +86,7 @@ function buildQuoteResponse(matches, modeLabel, tiers = []) {
     `\u30fbGift nh\u1eadn link\u3000${formatPrice(prices.giftLink, ticketUrl)}`,
     `\u30fbGift gi\u1eef trong acc ${formatPrice(prices.giftAccount, ticketUrl)}`,
     "",
-    `\u0b68\u0b67\u30fb**SACHI SERVICE**`,
+    `\u0b68\u0b67\u30fb**GAIN & I**`,
     `*choose your favorite decor \u2661*`,
     itemLink ? `\n**Link:** [M\u1edf tr\u00ean Discord Shop](${itemLink})` : null,
   ]
