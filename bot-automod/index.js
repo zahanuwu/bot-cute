@@ -66,9 +66,8 @@ function saveConfig() {
   saveConfigToGitHub();
 }
 
-function saveKeywords() {
+async function saveKeywords() {
   saveJsonWithBackup(keywordsPath, "keywords", keywords);
-  saveConfigToGitHub();
 }
 
 const { createAntiRaidModule } = require("./antiRaid");
@@ -382,9 +381,104 @@ function saveConfigToGitHub() {
     }
   }, 1500);
 }
+const GH_KEYWORDS_PATH =
+  process.env.GITHUB_KEYWORDS_PATH || "bot-automod/state/keywords.json";
+let githubKeywordsSha = null;
+
+async function getGitHubFileSha(filePath) {
+  if (!GH_TOKEN) return null;
+  const url = `https://api.github.com/repos/${GH_REPO}/contents/${filePath}?ref=${GH_BRANCH}`;
+  const res = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${GH_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "bot-automod",
+    },
+  }).catch(() => null);
+  if (!res || !res.ok) return null;
+  const data = await res.json().catch(() => null);
+  return data?.sha || null;
+}
+
+async function saveKeywordsToGitHub(commitMessage = "chore(automod): save keywords") {
+  if (!GH_TOKEN) return;
+  const url = `https://api.github.com/repos/${GH_REPO}/contents/${GH_KEYWORDS_PATH}`;
+  const content = Buffer.from(JSON.stringify(keywords, null, 2), "utf8").toString("base64");
+
+  if (!githubKeywordsSha) {
+    githubKeywordsSha = await getGitHubFileSha(GH_KEYWORDS_PATH);
+  }
+
+  let res = await fetch(url, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${GH_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "User-Agent": "bot-automod",
+    },
+    body: JSON.stringify({
+      message: commitMessage,
+      content,
+      branch: GH_BRANCH,
+      ...(githubKeywordsSha ? { sha: githubKeywordsSha } : {}),
+    }),
+  }).catch(() => null);
+
+  if (res && res.status === 409) {
+    githubKeywordsSha = await getGitHubFileSha(GH_KEYWORDS_PATH);
+    res = await fetch(url, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${GH_TOKEN}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "User-Agent": "bot-automod",
+      },
+      body: JSON.stringify({
+        message: commitMessage,
+        content,
+        branch: GH_BRANCH,
+        ...(githubKeywordsSha ? { sha: githubKeywordsSha } : {}),
+      }),
+    }).catch(() => null);
+  }
+
+  if (res && res.ok) {
+    const data = await res.json().catch(() => null);
+    githubKeywordsSha = data?.content?.sha || githubKeywordsSha;
+    console.log("[bot-automod] Đã lưu keywords lên GitHub.");
+  } else {
+    console.error("[bot-automod] Lưu keywords lên GitHub thất bại:", res?.status);
+  }
+}
+
+async function loadKeywordsFromGitHub() {
+  if (!GH_TOKEN) return;
+  const url = `https://api.github.com/repos/${GH_REPO}/contents/${GH_KEYWORDS_PATH}?ref=${GH_BRANCH}`;
+  const res = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${GH_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "bot-automod",
+    },
+  }).catch(() => null);
+
+  if (!res || !res.ok) return;
+  const data = await res.json().catch(() => null);
+  if (!data?.content) return;
+  githubKeywordsSha = data.sha || githubKeywordsSha;
+
+  const decoded = Buffer.from(data.content, "base64").toString("utf8");
+  const remoteKeywords = JSON.parse(decoded);
+  keywords = { ...keywords, ...remoteKeywords };
+  console.log("[bot-automod] Đã tải keywords từ GitHub branch:", GH_BRANCH);
+}
 client.once("clientReady", async () => {
-await loadConfigFromGitHub();  
-  const { token, clientId, guildId } = getAuthEnv();
+  await loadConfigFromGitHub();
+  await loadKeywordsFromGitHub();
+  antiRaid.attachClient(client);
+const { token, clientId, guildId } = getAuthEnv();
   if (token && clientId && guildId) {
     const rest = new REST({ version: "10" }).setToken(token);
     await rest
@@ -458,43 +552,45 @@ client.on("interactionCreate", async (interaction) => {
   if (interaction.isChannelSelectMenu()) {
     if (interaction.customId === "am_set_log_channel") {
       config.logChannelId = interaction.values[0];
-      saveConfig();
+      await saveConfig();
       return interaction.update(buildPanelPayload());
     }
     if (interaction.customId === "am_set_bypass_channels") {
       config.bypass = config.bypass || { channelIds: [], roleIds: [] };
       config.bypass.channelIds = interaction.values;
-      saveConfig();
+      await saveConfig();
       return interaction.update(buildPanelPayload());
     }
   }
   if (interaction.isRoleSelectMenu() && interaction.customId === "am_set_bypass_roles") {
     config.bypass = config.bypass || { channelIds: [], roleIds: [] };
     config.bypass.roleIds = interaction.values;
-    saveConfig();
+    await saveConfig();
     return interaction.update(buildPanelPayload());
   }
   if (interaction.isButton()) {
     if (interaction.customId === "am_toggle_update") {
+      config.toggles = config.toggles || {};
       config.toggles.checkMessageUpdate = !config.toggles.checkMessageUpdate;
-      saveConfig();
+      await saveConfig();
       return interaction.update(buildPanelPayload());
     }
     if (interaction.customId === "am_toggle_automod") {
+      config.toggles = config.toggles || {};
       config.toggles.checkAutoModExecution = !config.toggles.checkAutoModExecution;
-      saveConfig();
+      await saveConfig();
       return interaction.update(buildPanelPayload());
     }
     if (interaction.customId === "am_toggle_reply") {
+      config.delivery = config.delivery || {};
       config.delivery.replyInChannel = !config.delivery.replyInChannel;
-      saveConfig();
+      await saveConfig();
       return interaction.update(buildPanelPayload());
     }
   }
   if (!interaction.isChatInputCommand() || interaction.commandName !== "keyword") return;
   const sub = interaction.options.getSubcommand();
-
-  if (sub === "add") {
+    if (sub === "add") {
     const banned = interaction.options.getString("banned", true).trim().toLowerCase();
     const allowedRaw = interaction.options.getString("allowed", true).trim();
     const newItems = splitWordItems(allowedRaw);
@@ -511,7 +607,9 @@ client.on("interactionCreate", async (interaction) => {
 
     await saveKeywords();
     if (typeof saveKeywordsToGitHub === "function") {
-      await saveKeywordsToGitHub(`chore(automod): add keyword ${banned}`);
+      await saveKeywordsToGitHub(`chore(automod): add keyword ${banned}`).catch((err) =>
+        console.error("[bot-automod] saveKeywordsToGitHub add error:", err)
+      );
     }
     return interaction.reply({
       content: `Đã lưu \`${banned}\` → \`${finalAllowed.join(", ")}\`.`,
@@ -523,7 +621,9 @@ client.on("interactionCreate", async (interaction) => {
     keywords.rules = keywords.rules.filter((r) => r.banned !== banned);
     await saveKeywords();
     if (typeof saveKeywordsToGitHub === "function") {
-      await saveKeywordsToGitHub(`chore(automod): remove keyword ${banned}`);
+      await saveKeywordsToGitHub(`chore(automod): remove keyword ${banned}`).catch((err) =>
+        console.error("[bot-automod] saveKeywordsToGitHub remove error:", err)
+      );
     }
     return interaction.reply({ content: `Đã xóa \`${banned}\`.`, flags: MessageFlags.Ephemeral });
   }
@@ -537,36 +637,33 @@ client.on("interactionCreate", async (interaction) => {
         .join("\n") || "Trống";
     return interaction.reply({ content: lines.slice(0, 1900), flags: MessageFlags.Ephemeral });
   }
-if (sub === "sync-automod") {
-  const guild = interaction.guild;
-  if (!guild) return;
+  if (sub === "sync-automod") {
+    const guild = interaction.guild;
+    if (!guild) return;
 
-  const rawTerms = keywords.rules.flatMap((r) => [
-    r.banned,
-    ...(Array.isArray(r.aliases) ? r.aliases : [])
-  ]);
+    const rawTerms = keywords.rules.flatMap((r) => [
+      r.banned,
+      ...(Array.isArray(r.aliases) ? r.aliases : []),
+    ]);
 
-  const keywordFilter = Array.from(
-    new Set(
-      rawTerms
-        .map((t) => String(t || "").trim().toLowerCase())
-        .filter((t) => t.length >= 2 && t.length <= 60)
-    )
-  ).slice(0, 100);
-
-  const ruleName = "G&I Keyword Guard";
-  const customMessage =
-    "Vui lòng viết tắt hoặc lách tên mặt hàng theo quy định G&I.";
-
-  const rules = await guild.autoModerationRules.fetch().catch(() => null);
-  const customRules = rules
-    ? rules.filter(
-        (r) => r.triggerType === AutoModerationRuleTriggerType.Keyword
+    const keywordFilter = Array.from(
+      new Set(
+        rawTerms
+          .map((t) => String(t || "").trim().toLowerCase())
+          .filter((t) => t.length >= 2 && t.length <= 60)
       )
-    : [];
+    ).slice(0, 100);
 
-  let target =
-    customRules.find((r) => r.name === ruleName) || customRules.first() || null;
+    const ruleName = "G&I Keyword Guard";
+    const customMessage =
+      "Vui lòng viết tắt hoặc lách tên mặt hàng theo quy định G&I.";
+
+    const rules = await guild.autoModerationRules.fetch().catch(() => null);
+    const customRules = rules
+      ? rules.filter((r) => r.triggerType === AutoModerationRuleTriggerType.Keyword)
+      : [];
+
+  let target = customRules.find((r) => r.name === ruleName) || null;
 
   const actions = [
     {
@@ -574,6 +671,13 @@ if (sub === "sync-automod") {
       metadata: { customMessage }
     }
   ];
+
+  if (keywordFilter.length === 0) {
+    return interaction.reply({
+      content: "Không có từ khóa hợp lệ (2–60 ký tự) để đồng bộ lên AutoMod.",
+      flags: MessageFlags.Ephemeral
+    });
+  }
 
   if (target) {
     await target.edit({
