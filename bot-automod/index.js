@@ -509,21 +509,32 @@ client.on("interactionCreate", async (interaction) => {
       keywords.rules.push({ banned, allowed: finalAllowed, aliases: [] });
     }
 
-    saveKeywords();
+    await saveKeywords();
+    if (typeof saveKeywordsToGitHub === "function") {
+      await saveKeywordsToGitHub(`chore(automod): add keyword ${banned}`);
+    }
     return interaction.reply({
       content: `Đã lưu \`${banned}\` → \`${finalAllowed.join(", ")}\`.`,
-      flags: MessageFlags.Ephemeral
+      flags: MessageFlags.Ephemeral,
     });
   }
   if (sub === "remove") {
     const banned = interaction.options.getString("banned", true).trim().toLowerCase();
     keywords.rules = keywords.rules.filter((r) => r.banned !== banned);
-    saveKeywords();
+    await saveKeywords();
+    if (typeof saveKeywordsToGitHub === "function") {
+      await saveKeywordsToGitHub(`chore(automod): remove keyword ${banned}`);
+    }
     return interaction.reply({ content: `Đã xóa \`${banned}\`.`, flags: MessageFlags.Ephemeral });
   }
   if (sub === "list") {
     const lines =
-      keywords.rules.map((r) => `• \`${r.banned}\` → \`${r.allowed}\``).join("\n") || "Trống";
+      keywords.rules
+        .map((r) => {
+          const allowedText = Array.isArray(r.allowed) ? r.allowed.join(", ") : r.allowed;
+          return `• \`${r.banned}\` → \`${allowedText}\``;
+        })
+        .join("\n") || "Trống";
     return interaction.reply({ content: lines.slice(0, 1900), flags: MessageFlags.Ephemeral });
   }
 if (sub === "sync-automod") {
