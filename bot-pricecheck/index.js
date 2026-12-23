@@ -63,9 +63,47 @@ function readCurrentSettingsJson(guildIdFallback = "") {
 
   if (fs.existsSync(SETTINGS_FILE)) {
     try {
-    const body = PRICECHECK_COMMANDS.map((c) => (typeof c.toJSON === "function" ? c.toJSON() : c));
-    await rest.put(Routes.applicationCommands(client.user.id), { body });
-    console.log("[bot-pricecheck] Global commands synced.");
+      const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) || {};
+      base = { ...base, ...parsed };
+    } catch {}
+  }
+
+  if (!isSnowflake(base.guildId)) {
+    base.guildId = isSnowflake(guildIdFallback) ? String(guildIdFallback).trim() : "";
+  }
+  return base;
+}
+
+function getDraft(userId, guildId) {
+  if (!draftConfigs.has(userId)) {
+    draftConfigs.set(userId, readCurrentSettingsJson(guildId));
+  }
+  return draftConfigs.get(userId);
+}
+
+function applySettingsToRuntime(cfg) {
+  if (isSnowflake(cfg.guildId)) settings.guildId = String(cfg.guildId).trim();
+  settings.panelChannelId = cfg.panelChannelId || "";
+  settings.ticketChannelUrl = cfg.ticketChannelUrl || "https://discord.com";
+  settings.auditLogChannelId = cfg.auditLogChannelId || "";
+  settings.staffRoleIds = Array.isArray(cfg.staffRoleIds) ? [...cfg.staffRoleIds] : [];
+  const cd = Number(cfg.cooldownSeconds);
+  settings.cooldownMs = (Number.isFinite(cd) && cd >= 0 ? cd : 5) * 1000;
+  const hex = String(cfg.embedColor || "#FF7EB6").trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+    settings.embedColor = Number.parseInt(hex, 16);
+  }
+}
+
+function savePendingHash(entry) {
+  try {
+    fs.mkdirSync(path.dirname(PENDING_HASH_FILE), { recursive: true });
+    let queue = [];
+    if (fs.existsSync(PENDING_HASH_FILE)) {
+      queue = JSON.parse(fs.readFileSync(PENDING_HASH_FILE, "utf8")) || [];
+    }
+    queue.push(entry);
+    fs.writeFileSync(PENDING_HASH_FILE, JSON.stringify(queue.slice(-500), null, 2), "utf8");
   } catch (err) {
     console.warn("[bot-pricecheck] savePendingHash failed:", err.message);
   }
@@ -121,55 +159,11 @@ client.once("ready", async () => {
   const rest = new REST({ version: "10" }).setToken(settings.token);
 
   try {
-    const resolvedGuildId = isSnowflake(cfg.guildId) ? cfg.guildId : (process.env.GUILD_ID || "1583123655456456769");
-    if (isSnowflake(resolvedGuildId)) {
-      const gid = String(resolvedGuildId).trim();
-      const existingGuildCmds = await rest.get(
-        Routes.applicationGuildCommands(client.user.id, gid)
-      );
-      const sanitizeCmd = (cmd) => {
-        if (!cmd || typeof cmd !== "object") return null;
-        if (typeof cmd.toJSON === "function") return cmd.toJSON();
-        const type = cmd.type ?? 1;
-        if (type !== 1) return null;
-        const out = {
-          name: cmd.name,
-          description: cmd.description || "Command",
-          type: 1,
-        };
-        if (Array.isArray(cmd.options) && cmd.options.length) out.options = cmd.options;
-        if (typeof cmd.dm_permission === "boolean") out.dm_permission = cmd.dm_permission;
-        if (cmd.default_member_permissions) out.default_member_permissions = String(cmd.default_member_permissions);
-        if (cmd.contexts) out.contexts = cmd.contexts;
-        if (cmd.integration_types) out.integration_types = cmd.integration_types;
-        return out;
-      };
-      const keptGuildCmds = Array.isArray(existingGuildCmds)
-        ? existingGuildCmds
-            .filter((cmd) => !PRICECHECK_COMMANDS.some((pc) => pc.name === cmd.name))
-            .map(sanitizeCmd)
-            .filter(Boolean)
-        : [];
-      const pricecheckJson = PRICECHECK_COMMANDS.map((pc) =>
-        typeof pc.toJSON === "function" ? pc.toJSON() : pc
-      );
-      const mergedGuildCmds = [...keptGuildCmds, ...pricecheckJson];
-      await rest.put(Routes.applicationGuildCommands(client.user.id, gid), {
-        body: mergedGuildCmds,
-      });
-      console.log(`[bot-pricecheck] Guild commands synced (${gid}).`);
-    } else if (process.env.REGISTER_GLOBAL_COMMANDS === "true") {
-      await rest.put(Routes.applicationCommands(client.user.id), {
-        body: PRICECHECK_COMMANDS,
-      });
-      console.log("[bot-pricecheck] Global commands synced.");
-    } else {
-      console.warn(
-        "[bot-pricecheck] Skip command sync: guildId chưa hợp lệ (dùng /price-config sau khi hiện lệnh hoặc bật REGISTER_GLOBAL_COMMANDS=true)."
-      );
-    }
+    const body = PRICECHECK_COMMANDS.map((c) => (typeof c.toJSON === "function" ? c.toJSON() : c));
+    await rest.put(Routes.applicationCommands(client.user.id), { body });
+    console.log("[bot-pricecheck] Global commands synced.");
   } catch (err) {
-    console.error("[bot-pricecheck] register commands failed:", err);
+    console.error("[bot-pricecheck] register commands failed:", err?.rawError || err);
   }
 });
 
