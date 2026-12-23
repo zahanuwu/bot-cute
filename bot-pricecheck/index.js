@@ -25,6 +25,7 @@ const { buildQuoteResponse } = require("./ui/quoteEmbed");
 const { buildSettingsPanel } = require("./ui/settingsPanel");
 
 const SETTINGS_FILE = path.join(__dirname, "config", "settings.json");
+const PENDING_HASH_FILE = path.join(__dirname, "data", "pending-hash.json");
 
 process.on("unhandledRejection", (err) => {
   console.error("[bot-pricecheck] unhandledRejection:", err);
@@ -94,6 +95,20 @@ function applySettingsToRuntime(cfg) {
   }
 }
 
+function savePendingHash(entry) {
+  try {
+    fs.mkdirSync(path.dirname(PENDING_HASH_FILE), { recursive: true });
+    let queue = [];
+    if (fs.existsSync(PENDING_HASH_FILE)) {
+      queue = JSON.parse(fs.readFileSync(PENDING_HASH_FILE, "utf8")) || [];
+    }
+    queue.push(entry);
+    fs.writeFileSync(PENDING_HASH_FILE, JSON.stringify(queue.slice(-500), null, 2), "utf8");
+  } catch (err) {
+    console.warn("[bot-pricecheck] savePendingHash failed:", err.message);
+  }
+}
+
 const PRICECHECK_COMMANDS = [
   new SlashCommandBuilder()
     .setName("price-config")
@@ -107,17 +122,6 @@ const PRICECHECK_COMMANDS = [
   new SlashCommandBuilder()
     .setName("price-history")
     .setDescription("Xem 5 thay đổi gần nhất của kho giá"),
-  new SlashCommandBuilder()
-    .setName("price-add")
-    .setDescription("Thêm/cập nhật món & tự tính pHash ảnh")
-    .addStringOption((o) => o.setName("id").setDescription("Mã món").setRequired(true))
-    .addStringOption((o) => o.setName("name").setDescription("Tên món").setRequired(true))
-    .addIntegerOption((o) => o.setName("log_nitro").setDescription("Giá Log có Nitro").setRequired(true))
-    .addIntegerOption((o) => o.setName("log_no_nitro").setDescription("Giá Log không Nitro").setRequired(true))
-    .addIntegerOption((o) => o.setName("gift_acc").setDescription("Giá Gift giữ trong acc").setRequired(true))
-    .addIntegerOption((o) => o.setName("gift_link").setDescription("Giá Gift nhận link về tk").setRequired(true))
-    .addIntegerOption((o) => o.setName("tier").setDescription("Bậc giá 1-17 (tùy chọn)").setRequired(false))
-    .addAttachmentOption((o) => o.setName("image").setDescription("Ảnh mẫu").setRequired(false)),
 ].map((c) => c.toJSON());
 
 function isStaff(member) {
@@ -167,7 +171,9 @@ client.once("ready", async () => {
       });
       console.log("[bot-pricecheck] Global commands synced.");
     } else {
-      console.warn("[bot-pricecheck] Skip command sync: guildId chưa hợp lệ (dùng /price-config sau khi hiện lệnh hoặc bật REGISTER_GLOBAL_COMMANDS=true).");
+      console.warn(
+        "[bot-pricecheck] Skip command sync: guildId chưa hợp lệ (dùng /price-config sau khi hiện lệnh hoặc bật REGISTER_GLOBAL_COMMANDS=true)."
+      );
     }
   } catch (err) {
     console.error("[bot-pricecheck] register commands failed:", err);
@@ -177,7 +183,7 @@ client.once("ready", async () => {
 client.on("interactionCreate", async (interaction) => {
   try {
     if (interaction.isChatInputCommand()) {
-      const handled = ["price-config", "price-panel", "price-reload", "price-history", "price-add"];
+      const handled = ["price-config", "price-panel", "price-reload", "price-history"];
       if (!handled.includes(interaction.commandName)) return;
 
       if (!isStaff(interaction.member)) {
@@ -212,35 +218,6 @@ client.on("interactionCreate", async (interaction) => {
           ? recent.map((e) => `• \`${e.timestamp}\` **${e.action}** \`${e.target || "-"}\` — ${e.summary}`).join("\n")
           : "Chưa có lịch sử thay đổi.";
         return interaction.reply({ content: text, flags: MessageFlags.Ephemeral });
-      }
-
-      if (interaction.commandName === "price-add") {
-        const att = interaction.options.getAttachment("image");
-        const tier = interaction.options.getInteger("tier");
-        let phash = "";
-        const imageUrl = att?.url || "";
-        if (att?.url) {
-          const res = await fetch(att.url);
-          const buf = Buffer.from(await res.arrayBuffer());
-          phash = await computeAHash(buf);
-        }
-
-        const item = {
-          id: interaction.options.getString("id"),
-          name: interaction.options.getString("name"),
-          imageUrl,
-          phash,
-          prices: {
-            logNitro: interaction.options.getInteger("log_nitro"),
-            logNoNitro: interaction.options.getInteger("log_no_nitro"),
-            giftAccount: interaction.options.getInteger("gift_acc"),
-            giftLink: interaction.options.getInteger("gift_link"),
-          },
-        };
-        if (typeof tier === "number") item.tier = tier;
-
-        catalogStore.upsertItem(item, interaction.user.tag);
-        return interaction.reply({ content: "Đã lưu món, cập nhật hash & ghi changelog.", flags: MessageFlags.Ephemeral });
       }
     }
 
@@ -311,7 +288,7 @@ client.on("interactionCreate", async (interaction) => {
           draft,
           `chore(pricecheck): update settings via /price-config by ${interaction.user.tag}`
         );
-        applySettingsToRuntime(draft);
+        applySettingsToRuntime(res.settings || draft);
 
         const msg = res.savedGitHub
           ? "✅ Đã lưu `settings.json`, áp dụng ngay & đẩy lên GitHub thành công."
@@ -488,6 +465,19 @@ client.on("messageCreate", async (message) => {
     const items = catalogStore.getItems();
     const tiers = catalogStore.getTiers();
     const matches = await matchByImageBuffer(buf, items);
+
+    if (!matches || matches.length === 0) {
+      const phash = await computeAHash(buf).catch(() => "");
+      savePendingHash({
+        id: `pending-${Date.now()}`,
+        name: attachment.name || "decor-pending",
+        imageUrl: attachment.url,
+        url: attachment.url,
+        phash,
+        userId: message.author.id,
+        createdAt: new Date().toISOString(),
+      });
+    }
 
     await sendAuditLog(message.guild, `🖼 <@${message.author.id}> check ảnh decor trong <#${message.channel.id}>`);
     await message.reply(buildQuoteResponse(matches, "ảnh", tiers));
