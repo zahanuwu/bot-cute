@@ -3,10 +3,7 @@ const path = require("path");
 
 const SETTINGS_PATH = path.join(__dirname, "..", "config", "settings.json");
 
-async function saveSettingsToGitHub(
-  newConfig,
-  commitMessage = "chore(pricecheck): update settings.json"
-) {
+async function saveSettingsToGitHub(newConfig, commitMessage = "chore(pricecheck): update settings.json") {
   const normalized = {
     guildId: /^\d{17,20}$/.test(String(newConfig?.guildId || "").trim())
       ? String(newConfig.guildId).trim()
@@ -34,11 +31,7 @@ async function saveSettingsToGitHub(
   const filePath = "bot-pricecheck/config/settings.json";
 
   if (!token) {
-    return {
-      savedLocal: true,
-      savedGitHub: false,
-      reason: "Thiếu GITHUB_TOKEN trên Render Env",
-    };
+    return { savedLocal: true, savedGitHub: false, reason: "Thiếu GITHUB_TOKEN", settings: normalized };
   }
 
   const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
