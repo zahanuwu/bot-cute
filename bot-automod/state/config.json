@@ -18,9 +18,7 @@
   },
   "bypass": {
     "channelIds": [],
-    "roleIds": [
-      "1583129941053014056"
-    ]
+    "roleIds": []
   },
   "toggles": {
     "checkMessageUpdate": true,
@@ -35,7 +33,7 @@
     "windowSec": 10,
     "minAccountDays": 7,
     "action": "quarantine",
-    "quarantineRoleId": "1583129941053014056",
+    "quarantineRoleId": null,
     "lockedChannels": []
   },
   "antiNuke": {
