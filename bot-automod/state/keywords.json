@@ -17,6 +17,16 @@
         "y-t",
         "ytb"
       ]
+    },
+    {
+      "banned": "nitro",
+      "allowed": [
+        "nicho",
+        "ni chó",
+        "ni",
+        "nito"
+      ],
+      "aliases": []
     }
   ]
 }
