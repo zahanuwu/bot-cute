@@ -82,6 +82,14 @@
         "tg"
       ],
       "aliases": []
+    },
+    {
+      "banned": "discord",
+      "allowed": [
+        "disc",
+        "dis"
+      ],
+      "aliases": []
     }
   ]
 }
