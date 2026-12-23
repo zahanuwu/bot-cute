@@ -208,7 +208,7 @@ async function matchByImageBuffer(buffer, items = []) {
   ]);
 
   const candidates = items
-    .filter((it) => it && it.phash)
+    .filter((it) => it && it.phash && it.matchable !== false && !it.isCombo)
     .map((item) => {
       const dist = hammingDistanceHex(aHash, item.phash);
       const aScore = Math.max(0, (64 - dist) / 64);
