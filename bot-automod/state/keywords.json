@@ -27,6 +27,14 @@
         "nito"
       ],
       "aliases": []
+    },
+    {
+      "banned": "boost",
+      "allowed": [
+        "nâng cấp",
+        "bút"
+      ],
+      "aliases": []
     }
   ]
 }
