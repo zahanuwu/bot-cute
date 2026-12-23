@@ -3,8 +3,10 @@ const path = require("path");
 
 const SETTINGS_PATH = path.join(__dirname, "..", "config", "settings.json");
 
-async function saveSettingsToGitHub(newConfig, commitMessage = "chore(pricecheck): update settings.json") {
-  // 1. Lưu ngay xuống file local để bot áp dụng liền
+async function saveSettingsToGitHub(
+  newConfig,
+  commitMessage = "chore(pricecheck): update settings.json"
+) {
   fs.writeFileSync(SETTINGS_PATH, JSON.stringify(newConfig, null, 2), "utf8");
 
   const token = process.env.GITHUB_TOKEN;
@@ -13,7 +15,11 @@ async function saveSettingsToGitHub(newConfig, commitMessage = "chore(pricecheck
   const filePath = "bot-pricecheck/config/settings.json";
 
   if (!token) {
-    return { savedLocal: true, savedGitHub: false, reason: "Thiếu GITHUB_TOKEN trên Render Env" };
+    return {
+      savedLocal: true,
+      savedGitHub: false,
+      reason: "Thiếu GITHUB_TOKEN trên Render Env",
+    };
   }
 
   const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
@@ -23,9 +29,8 @@ async function saveSettingsToGitHub(newConfig, commitMessage = "chore(pricecheck
     "User-Agent": "bot-pricecheck",
   };
 
-  // Lấy SHA hiện tại của file trên GitHub
   let sha;
-  const getRes = await fetch(`${apiUrl}?ref=${branch}`, { headers });
+  const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
   if (getRes.ok) {
     const existing = await getRes.json();
     sha = existing.sha;
