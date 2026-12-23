@@ -59,15 +59,24 @@ function matchByName(query, items = []) {
 }
 
 function matchByLink(url, items = []) {
-  const q = normalizeText(url);
+  const raw = String(url || "").trim();
+  const q = normalizeText(raw);
   if (!q) return [];
+  const skuMatch = raw.match(/(?:itemSkuId=|sku_id=|\/)(\d{17,20})(?:\b|&|#|$)/i);
+  const sku = skuMatch ? skuMatch[1] : "";
   return items
     .map((item) => {
+      const idNorm = normalizeText(item.id);
       const img = normalizeText(item.imageUrl || item.url);
-      const score = img && (img === q || img.includes(q) || q.includes(img)) ? 0.95 : 0;
+      const urls = Array.isArray(item.urls) ? item.urls.map(normalizeText) : [];
+      let score = 0;
+      if (sku && (idNorm.includes(sku) || normalizeText(item.name).includes(sku))) score = 0.98;
+      else if (img && (img === q || img.includes(q) || q.includes(img))) score = 0.95;
+      else if (urls.some((u) => u && (u === q || u.includes(q) || q.includes(u)))) score = 0.95;
       return { item, score };
     })
     .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
     .slice(0, 5);
 }
 

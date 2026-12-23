@@ -21964,7 +21964,11 @@
       "tier": null,
       "url": "",
       "imageUrl": "",
-      "phash": ""
+      "phash": "",
+      "prices": {
+        "vnd": 0,
+        "note": "Chua gan bang gia Nameplates"
+      }
     },
     {
       "id": "Hyperspace_static_image_path_1498424942121848852",
