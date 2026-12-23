@@ -15,6 +15,9 @@ function runBot(dir, customPort) {
 runBot("bot-welcome", 3001);
 runBot("bot-automod", 3002);
 if (process.env.ENABLE_PRICECHECK === "true") {
+  console.log("[start.js] Starting bot-pricecheck on port 3003...");
   runBot("bot-pricecheck", 3003);
+} else {
+  console.log("[start.js] bot-pricecheck skipped (ENABLE_PRICECHECK != true)");
 }
 runBot("bot-room");
