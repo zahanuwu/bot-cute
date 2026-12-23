@@ -7,7 +7,7 @@
     "warn3": 13369344
   },
   "delivery": {
-    "replyInChannel": false,
+    "replyInChannel": true,
     "autoDeleteEmbedSec": 5,
     "deleteOriginalIfPresent": false
   },
@@ -23,8 +23,8 @@
     ]
   },
   "toggles": {
-    "checkMessageUpdate": false,
-    "checkAutoModExecution": false,
+    "checkMessageUpdate": true,
+    "checkAutoModExecution": true,
     "antiLink": false,
     "antiInvite": false,
     "antiSpam": false
