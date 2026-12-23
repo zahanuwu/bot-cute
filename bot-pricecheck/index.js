@@ -297,39 +297,27 @@ client.on("interactionCreate", async (interaction) => {
       }
 
       if (interaction.customId === "pc_open_image") {
-        if (!interaction.channel?.threads) {
-          return interaction.reply({
-            content: "Kênh này không hỗ trợ tạo thread tải ảnh.",
-            flags: MessageFlags.Ephemeral,
-          });
-        }
-
-        const thread = await interaction.channel.threads.create({
-          name: `check-decor-${interaction.user.username}`.slice(0, 90),
-          autoArchiveDuration: 60,
-          reason: "User check giá decor bằng ảnh",
+        await rest.post(Routes.interactionCallback(interaction.id, interaction.token), {
+          body: {
+            type: 9,
+            data: {
+              custom_id: "pc_modal_image",
+              title: "Check gi? b?ng ?nh decor",
+              components: [
+                {
+                  type: 18,
+                  label: "?nh/file decor Discord",
+                  component: {
+                    type: 19,
+                    custom_id: "decor_file",
+                    required: true,
+                  },
+                },
+              ],
+            },
+          },
         });
-
-        await thread.members.add(interaction.user.id).catch(() => {});
-        const expiresAt = Date.now() + 120_000;
-        pendingImageThreads.set(thread.id, { userId: interaction.user.id, expiresAt });
-
-        setTimeout(() => {
-          const cur = pendingImageThreads.get(thread.id);
-          if (cur && cur.expiresAt <= Date.now()) {
-            pendingImageThreads.delete(thread.id);
-            thread.setArchived(true).catch(() => {});
-          }
-        }, 125_000);
-
-        await thread.send(
-          `<@${interaction.user.id}> gửi **1 ảnh decor Discord** vào đây trong 2 phút nhé. Bot sẽ tự so khớp và báo giá.`
-        );
-
-        return interaction.reply({
-          content: `Đã mở thread tải ảnh: <#${thread.id}>`,
-          flags: MessageFlags.Ephemeral,
-        });
+        return;
       }
 
       if (interaction.customId === "pc_open_name") {
