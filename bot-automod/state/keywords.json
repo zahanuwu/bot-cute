@@ -90,6 +90,14 @@
         "dis"
       ],
       "aliases": []
+    },
+    {
+      "banned": "server",
+      "allowed": [
+        "sv",
+        "sivi"
+      ],
+      "aliases": []
     }
   ]
 }
