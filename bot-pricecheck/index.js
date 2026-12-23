@@ -159,8 +159,9 @@ client.once("ready", async () => {
   const rest = new REST({ version: "10" }).setToken(settings.token);
 
   try {
-    if (isSnowflake(cfg.guildId)) {
-      const gid = String(cfg.guildId).trim();
+    const resolvedGuildId = isSnowflake(cfg.guildId) ? cfg.guildId : (process.env.GUILD_ID || "1583123655456456769");
+    if (isSnowflake(resolvedGuildId)) {
+      const gid = String(resolvedGuildId).trim();
       const existingGuildCmds = await rest.get(
   Routes.applicationGuildCommands(client.user.id, gid)
 );
