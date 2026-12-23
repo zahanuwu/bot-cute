@@ -11,7 +11,10 @@ function runBot(dir, customPort) {
   });
 }
 
-// bot-welcome chạy cổng nội bộ 3001, bot-automod chạy 3002, nhường cổng chính của Render cho bot-room
+// bot-welcome chạy cổng nội bộ 3001, bot-automod chạy 3002, bot-pricecheck chạy 3003, nhường cổng chính của Render cho bot-room
 runBot("bot-welcome", 3001);
 runBot("bot-automod", 3002);
+if (process.env.ENABLE_PRICECHECK === "true") {
+  runBot("bot-pricecheck", 3003);
+}
 runBot("bot-room");
