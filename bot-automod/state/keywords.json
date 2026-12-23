@@ -51,6 +51,13 @@
         "bup"
       ],
       "aliases": []
+    },
+    {
+      "banned": "clone",
+      "allowed": [
+        "nick phụ"
+      ],
+      "aliases": []
     }
   ]
 }
