@@ -33,13 +33,25 @@ process.on("uncaughtException", (err) => {
   console.error("[bot-pricecheck] uncaughtException:", err);
 });
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
+});
+
 const cooldowns = new Map();
 const draftConfigs = new Map();
+const pendingImageThreads = new Map(); // threadId -> { userId, expiresAt }
+
+function isSnowflake(v) {
+  return /^\d{17,20}$/.test(String(v || "").trim());
+}
 
 function readCurrentSettingsJson(guildIdFallback = "") {
   let base = {
-    guildId: guildIdFallback || settings.guildId || "",
+    guildId: isSnowflake(guildIdFallback) ? String(guildIdFallback).trim() : "",
     panelChannelId: settings.panelChannelId || "",
     ticketChannelUrl: settings.ticketChannelUrl || "https://discord.com",
     auditLogChannelId: settings.auditLogChannelId || "",
@@ -55,8 +67,8 @@ function readCurrentSettingsJson(guildIdFallback = "") {
     } catch {}
   }
 
-  if (guildIdFallback && !/^\d{17,20}$/.test(String(base.guildId || ""))) {
-    base.guildId = guildIdFallback;
+  if (!isSnowflake(base.guildId)) {
+    base.guildId = isSnowflake(guildIdFallback) ? String(guildIdFallback).trim() : "";
   }
   return base;
 }
@@ -66,6 +78,20 @@ function getDraft(userId, guildId) {
     draftConfigs.set(userId, readCurrentSettingsJson(guildId));
   }
   return draftConfigs.get(userId);
+}
+
+function applySettingsToRuntime(cfg) {
+  if (isSnowflake(cfg.guildId)) settings.guildId = String(cfg.guildId).trim();
+  settings.panelChannelId = cfg.panelChannelId || "";
+  settings.ticketChannelUrl = cfg.ticketChannelUrl || "https://discord.com";
+  settings.auditLogChannelId = cfg.auditLogChannelId || "";
+  settings.staffRoleIds = Array.isArray(cfg.staffRoleIds) ? [...cfg.staffRoleIds] : [];
+  const cd = Number(cfg.cooldownSeconds);
+  settings.cooldownMs = (Number.isFinite(cd) && cd >= 0 ? cd : 5) * 1000;
+  const hex = String(cfg.embedColor || "#FF7EB6").trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+    settings.embedColor = Number.parseInt(hex, 16);
+  }
 }
 
 const PRICECHECK_COMMANDS = [
@@ -123,21 +149,28 @@ async function sendAuditLog(guild, text) {
 client.once("ready", async () => {
   console.log(`[bot-pricecheck] Online: ${client.user.tag}`);
 
-  const cfg = readCurrentSettingsJson();
-  const validGuildId = /^\d{17,20}$/.test(String(cfg.guildId || "")) ? String(cfg.guildId).trim() : "";
+  if (process.env.SKIP_COMMAND_REGISTER === "true" || !settings.token) return;
 
-  if (process.env.SKIP_COMMAND_REGISTER !== "true" && settings.token && validGuildId) {
-    try {
-      const rest = new REST({ version: "10" }).setToken(settings.token);
-      await rest.put(Routes.applicationGuildCommands(client.user.id, validGuildId), {
+  const cfg = readCurrentSettingsJson();
+  const rest = new REST({ version: "10" }).setToken(settings.token);
+
+  try {
+    if (isSnowflake(cfg.guildId)) {
+      const gid = String(cfg.guildId).trim();
+      await rest.put(Routes.applicationGuildCommands(client.user.id, gid), {
         body: PRICECHECK_COMMANDS,
       });
-      console.log("[bot-pricecheck] Slash commands synced.");
-    } catch (err) {
-      console.error("[bot-pricecheck] register commands failed:", err);
+      console.log(`[bot-pricecheck] Guild commands synced (${gid}).`);
+    } else if (process.env.REGISTER_GLOBAL_COMMANDS === "true") {
+      await rest.put(Routes.applicationCommands(client.user.id), {
+        body: PRICECHECK_COMMANDS,
+      });
+      console.log("[bot-pricecheck] Global commands synced.");
+    } else {
+      console.warn("[bot-pricecheck] Skip command sync: guildId chưa hợp lệ (dùng /price-config sau khi hiện lệnh hoặc bật REGISTER_GLOBAL_COMMANDS=true).");
     }
-  } else if (!validGuildId) {
-    console.warn("[bot-pricecheck] Skip command sync: guildId chưa hợp lệ, dùng /price-config trong server để lưu.");
+  } catch (err) {
+    console.error("[bot-pricecheck] register commands failed:", err);
   }
 });
 
@@ -185,7 +218,7 @@ client.on("interactionCreate", async (interaction) => {
         const att = interaction.options.getAttachment("image");
         const tier = interaction.options.getInteger("tier");
         let phash = "";
-        let imageUrl = att?.url || "";
+        const imageUrl = att?.url || "";
         if (att?.url) {
           const res = await fetch(att.url);
           const buf = Buffer.from(await res.arrayBuffer());
@@ -218,7 +251,7 @@ client.on("interactionCreate", async (interaction) => {
       }
 
       const draft = getDraft(interaction.user.id, interaction.guildId);
-      draft.guildId = interaction.guildId || draft.guildId;
+      if (isSnowflake(interaction.guildId)) draft.guildId = String(interaction.guildId).trim();
 
       if (interaction.customId === "pc_cfg_panel_channel") {
         draft.panelChannelId = interaction.values[0] || "";
@@ -272,16 +305,17 @@ client.on("interactionCreate", async (interaction) => {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         const draft = getDraft(interaction.user.id, interaction.guildId);
-        draft.guildId = interaction.guildId || draft.guildId;
+        if (isSnowflake(interaction.guildId)) draft.guildId = String(interaction.guildId).trim();
 
         const res = await saveSettingsToGitHub(
           draft,
           `chore(pricecheck): update settings via /price-config by ${interaction.user.tag}`
         );
+        applySettingsToRuntime(draft);
 
         const msg = res.savedGitHub
-          ? "✅ Đã lưu `settings.json` local và đẩy lên GitHub thành công."
-          : `⚠️ Đã lưu local nhưng chưa đẩy GitHub (${res.reason}).`;
+          ? "✅ Đã lưu `settings.json`, áp dụng ngay & đẩy lên GitHub thành công."
+          : `⚠️ Đã lưu & áp dụng local nhưng chưa đẩy GitHub (${res.reason}).`;
         return interaction.editReply({ content: msg });
       }
 
@@ -291,6 +325,42 @@ client.on("interactionCreate", async (interaction) => {
       if (waitSec > 0 && !interaction.customId.startsWith("pc_confirm_")) {
         return interaction.reply({
           content: `Đợi ${waitSec}s rồi bấm lại nhé.`,
+          flags: MessageFlags.Ephemeral,
+        });
+      }
+
+      if (interaction.customId === "pc_open_image") {
+        if (!interaction.channel?.threads) {
+          return interaction.reply({
+            content: "Kênh này không hỗ trợ tạo thread tải ảnh.",
+            flags: MessageFlags.Ephemeral,
+          });
+        }
+
+        const thread = await interaction.channel.threads.create({
+          name: `check-decor-${interaction.user.username}`.slice(0, 90),
+          autoArchiveDuration: 60,
+          reason: "User check giá decor bằng ảnh",
+        });
+
+        await thread.members.add(interaction.user.id).catch(() => {});
+        const expiresAt = Date.now() + 120_000;
+        pendingImageThreads.set(thread.id, { userId: interaction.user.id, expiresAt });
+
+        setTimeout(() => {
+          const cur = pendingImageThreads.get(thread.id);
+          if (cur && cur.expiresAt <= Date.now()) {
+            pendingImageThreads.delete(thread.id);
+            thread.setArchived(true).catch(() => {});
+          }
+        }, 125_000);
+
+        await thread.send(
+          `<@${interaction.user.id}> gửi **1 ảnh decor Discord** vào đây trong 2 phút nhé. Bot sẽ tự so khớp và báo giá.`
+        );
+
+        return interaction.reply({
+          content: `Đã mở thread tải ảnh: <#${thread.id}>`,
           flags: MessageFlags.Ephemeral,
         });
       }
@@ -313,17 +383,6 @@ client.on("interactionCreate", async (interaction) => {
           .setLabel("Dán link ảnh hoặc link món")
           .setStyle(TextInputStyle.Short)
           .setRequired(true);
-        modal.addComponents(new ActionRowBuilder().addComponents(input));
-        return interaction.showModal(modal);
-      }
-
-      if (interaction.customId === "pc_open_image") {
-        const modal = new ModalBuilder().setCustomId("pc_modal_image").setTitle("Tải ảnh check giá");
-        const input = new TextInputBuilder()
-          .setCustomId("query_image_url")
-          .setLabel("Dán URL ảnh (hoặc dùng /price-add để test)")
-          .setStyle(TextInputStyle.Short)
-          .setRequired(false);
         modal.addComponents(new ActionRowBuilder().addComponents(input));
         return interaction.showModal(modal);
       }
@@ -352,7 +411,7 @@ client.on("interactionCreate", async (interaction) => {
     if (interaction.isModalSubmit()) {
       if (interaction.customId === "pc_cfg_modal_meta") {
         const draft = getDraft(interaction.user.id, interaction.guildId);
-        draft.guildId = interaction.guildId || draft.guildId;
+        if (isSnowflake(interaction.guildId)) draft.guildId = String(interaction.guildId).trim();
         draft.ticketChannelUrl = interaction.fields.getTextInputValue("ticket_url").trim();
         const hexRaw = interaction.fields.getTextInputValue("embed_color").trim().replace(/^#/, "");
         draft.embedColor = /^[0-9a-fA-F]{6}$/.test(hexRaw) ? `#${hexRaw.toUpperCase()}` : "#FF7EB6";
@@ -390,24 +449,6 @@ client.on("interactionCreate", async (interaction) => {
           flags: MessageFlags.Ephemeral,
         });
       }
-
-      if (interaction.customId === "pc_modal_image") {
-        const url = interaction.fields.getTextInputValue("query_image_url")?.trim();
-        if (!url) {
-          return interaction.reply({
-            content: "Chưa có ảnh/URL — hãy dán link ảnh hoặc bấm **Nhập tên**.",
-            flags: MessageFlags.Ephemeral,
-          });
-        }
-        const res = await fetch(url);
-        const buf = Buffer.from(await res.arrayBuffer());
-        const matches = await matchByImageBuffer(buf, items);
-        await sendAuditLog(interaction.guild, `🖼 <@${interaction.user.id}> check ảnh`);
-        return interaction.reply({
-          ...buildQuoteResponse(matches, "ảnh", tiers),
-          flags: MessageFlags.Ephemeral,
-        });
-      }
     }
   } catch (err) {
     console.error("[bot-pricecheck] error:", err);
@@ -419,6 +460,45 @@ client.on("interactionCreate", async (interaction) => {
         })
         .catch(() => {});
     }
+  }
+});
+
+client.on("messageCreate", async (message) => {
+  try {
+    if (message.author.bot) return;
+    const session = pendingImageThreads.get(message.channel.id);
+    if (!session) return;
+
+    if (Date.now() > session.expiresAt) {
+      pendingImageThreads.delete(message.channel.id);
+      return;
+    }
+    if (message.author.id !== session.userId) return;
+
+    const attachment = message.attachments.find(
+      (a) => (a.contentType || "").startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(a.name || "")
+    );
+    if (!attachment) {
+      await message.reply("Chưa thấy file ảnh — hãy gửi kèm ảnh decor nhé.");
+      return;
+    }
+
+    const res = await fetch(attachment.url);
+    const buf = Buffer.from(await res.arrayBuffer());
+    const items = catalogStore.getItems();
+    const tiers = catalogStore.getTiers();
+    const matches = await matchByImageBuffer(buf, items);
+
+    await sendAuditLog(message.guild, `🖼 <@${message.author.id}> check ảnh decor trong <#${message.channel.id}>`);
+    await message.reply(buildQuoteResponse(matches, "ảnh", tiers));
+
+    pendingImageThreads.delete(message.channel.id);
+    setTimeout(() => {
+      message.channel.setArchived(true).catch(() => {});
+    }, 30_000);
+  } catch (err) {
+    console.error("[bot-pricecheck] image thread error:", err);
+    await message.reply("Có lỗi khi đọc/so khớp ảnh, thử gửi lại ảnh khác nhé.").catch(() => {});
   }
 });
 
