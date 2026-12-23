@@ -153,15 +153,10 @@ async function sendAuditLog(guild, text) {
 client.once("ready", async () => {
   console.log(`[bot-pricecheck] Online: ${client.user.tag}`);
 
-  if (process.env.SKIP_COMMAND_REGISTER === "true") return;
-  const token = settings.token || process.env.DISCORD_TOKEN || process.env.PRICECHECK_TOKEN || process.env.TOKEN;
-  if (!token) {
-    console.warn("[bot-pricecheck] Missing token, skip global command sync.");
-    return;
-  }
+  if (process.env.SKIP_COMMAND_REGISTER === "true" || !settings.token) return;
 
   const cfg = readCurrentSettingsJson();
-  const rest = new REST({ version: "10" }).setToken(token);
+  const rest = new REST({ version: "10" }).setToken(settings.token);
 
   try {
     const body = PRICECHECK_COMMANDS.map((c) => (typeof c.toJSON === "function" ? c.toJSON() : c));
