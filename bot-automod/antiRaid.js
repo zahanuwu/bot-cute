@@ -25,21 +25,24 @@ const DEFAULT_ANTI_NUKE = Object.freeze({
   enabled: false,
   actionLimit: 3, // số hành động phá hoại trong cửa sổ thời gian
   windowSec: 15,
-  punishment: "strip", // "strip" (tước role nguy hiểm) | "kick" | "ban"
-  whitelistIds: [], // userId hoặc botId được miễn kiểm tra
+  punishment: "strip", // "strip" | "kick" | "ban"
+  whitelistIds: [],
 });
 
 const ACTION_ORDER = ["quarantine", "kick", "lockdown"];
 const NUKE_PUNISH_ORDER = ["strip", "kick", "ban"];
 
 function createAntiRaidModule({
-  client,
+  client: initialClient = null,
   config,
   saveConfig,
   getLogChannelId,
   getBypassChannelIds,
   getBypassRoleIds,
 }) {
+  let client = initialClient;
+  let listenersAttached = false;
+
   const joinTracker = new Map(); // guildId -> number[]
   const nukeTracker = new Map(); // `${guildId}:${executorId}` -> number[]
 
@@ -68,7 +71,7 @@ function createAntiRaidModule({
     const bypassList =
       typeof getBypassChannelIds === "function"
         ? getBypassChannelIds()
-        : config.bypassChannelIds || [];
+        : config.bypass?.channelIds || config.bypassChannelIds || [];
 
     if (logId) ids.add(logId);
     for (const id of bypassList) if (id) ids.add(id);
@@ -79,21 +82,21 @@ function createAntiRaidModule({
 
   function isWhitelistedMember(guild, member) {
     if (!member) return false;
-    if (member.id === guild.ownerId || member.id === client.user?.id) return true;
+    if (member.id === guild.ownerId || member.id === client?.user?.id) return true;
     const { an } = ensureConfig();
     if (an.whitelistIds.includes(member.id)) return true;
 
     const bypassRoles =
       typeof getBypassRoleIds === "function"
         ? getBypassRoleIds()
-        : config.bypassRoleIds || [];
+        : config.bypass?.roleIds || config.bypassRoleIds || [];
     return bypassRoles.some((rId) => member.roles?.cache?.has(rId));
   }
 
   async function sendLog(guild, text) {
     const logId =
       typeof getLogChannelId === "function" ? getLogChannelId() : config.logChannelId;
-    if (!logId) return;
+    if (!logId || !guild) return;
     const ch = guild.channels.cache.get(logId);
     if (ch?.isTextBased()) {
       await ch.send(text).catch(() => null);
@@ -236,7 +239,6 @@ function createAntiRaidModule({
     const entry = logs?.entries?.first();
     if (!entry) return;
 
-    // Bỏ qua log cũ (> 5 giây) để tránh phạt nhầm
     if (Date.now() - entry.createdTimestamp > 5000) return;
 
     const executor = entry.executor;
@@ -254,7 +256,6 @@ function createAntiRaidModule({
 
     if (recent.length < an.actionLimit) return;
 
-    // Reset bộ đếm để tránh lặp thông báo liên tục
     nukeTracker.delete(key);
 
     let resultText = `\`${an.punishment}\``;
@@ -271,7 +272,6 @@ function createAntiRaidModule({
         .catch(() => false);
       resultText = ok ? "đã KICK" : "KICK thất bại (kiểm tra thứ tự role bot)";
     } else if (member) {
-      // Tước hết các role có quyền nguy hiểm (quản trị/chỉnh sửa)
       const safeRoles = member.roles.cache.filter(
         (r) =>
           !r.permissions.has("Administrator") &&
@@ -456,69 +456,79 @@ function createAntiRaidModule({
     return false;
   }
 
-  // --- Sự kiện Anti-Raid ---
-  client.on("guildMemberAdd", async (member) => {
-    const { ar } = ensureConfig();
-    if (!ar.enabled || member.user.bot) return;
+  function attachClient(discordClient) {
+    client = discordClient;
+    if (!client || listenersAttached) return;
+    listenersAttached = true;
 
-    const now = Date.now();
-    const windowMs = ar.windowSec * 1000;
-    const recent = (joinTracker.get(member.guild.id) || []).filter((t) => now - t <= windowMs);
-    recent.push(now);
-    joinTracker.set(member.guild.id, recent);
+    client.on("guildMemberAdd", async (member) => {
+      const { ar } = ensureConfig();
+      if (!ar.enabled || member.user.bot) return;
 
-    const accountAgeDays = (now - member.user.createdTimestamp) / 86_400_000;
-    const isSpike = recent.length >= ar.joinLimit;
-    const isYoung = ar.minAccountDays > 0 && accountAgeDays < ar.minAccountDays;
-    if (!isSpike && !isYoung) return;
+      const now = Date.now();
+      const windowMs = ar.windowSec * 1000;
+      const recent = (joinTracker.get(member.guild.id) || []).filter((t) => now - t <= windowMs);
+      recent.push(now);
+      joinTracker.set(member.guild.id, recent);
 
-    let resultText = `\`${ar.action}\``;
-    if (ar.action === "kick") {
-      const ok = await member.kick("Anti-Raid auto kick").then(() => true).catch(() => false);
-      resultText = ok ? "đã kick" : "kick thất bại";
-    } else if (ar.action === "quarantine") {
-      if (ar.quarantineRoleId) {
-        const ok = await member.roles.set([ar.quarantineRoleId]).then(() => true).catch(() => false);
-        resultText = ok ? `đã cách ly (<@&${ar.quarantineRoleId}>)` : "cách ly thất bại";
-      } else {
-        resultText = "chưa chọn role cách ly";
+      const accountAgeDays = (now - member.user.createdTimestamp) / 86_400_000;
+      const isSpike = recent.length >= ar.joinLimit;
+      const isYoung = ar.minAccountDays > 0 && accountAgeDays < ar.minAccountDays;
+      if (!isSpike && !isYoung) return;
+
+      let resultText = `\`${ar.action}\``;
+      if (ar.action === "kick") {
+        const ok = await member.kick("Anti-Raid auto kick").then(() => true).catch(() => false);
+        resultText = ok ? "đã kick" : "kick thất bại";
+      } else if (ar.action === "quarantine") {
+        if (ar.quarantineRoleId) {
+          const ok = await member.roles.set([ar.quarantineRoleId]).then(() => true).catch(() => false);
+          resultText = ok ? `đã cách ly (<@&${ar.quarantineRoleId}>)` : "cách ly thất bại";
+        } else {
+          resultText = "chưa chọn role cách ly";
+        }
+      } else if (ar.action === "lockdown" && isSpike) {
+        const lockedCount = await applyLockdown(member.guild);
+        resultText = `đã lockdown **${lockedCount}** kênh`;
       }
-    } else if (ar.action === "lockdown" && isSpike) {
-      const lockedCount = await applyLockdown(member.guild);
-      resultText = `đã lockdown **${lockedCount}** kênh`;
-    }
 
-    await sendLog(
-      member.guild,
-      `🛡️ **Anti-Raid** phát hiện <@${member.id}> (acc ${accountAgeDays.toFixed(1)} ngày, join ${recent.length}/${ar.joinLimit} trong ${ar.windowSec}s) → ${resultText}.`
+      await sendLog(
+        member.guild,
+        `🛡️ **Anti-Raid** phát hiện <@${member.id}> (acc ${accountAgeDays.toFixed(1)} ngày, join ${recent.length}/${ar.joinLimit} trong ${ar.windowSec}s) → ${resultText}.`
+      );
+    });
+
+    client.on("channelDelete", (ch) =>
+      recordNukeAction(ch.guild, AuditLogEvent.ChannelDelete, "xóa kênh")
     );
-  });
+    client.on("channelCreate", (ch) =>
+      recordNukeAction(ch.guild, AuditLogEvent.ChannelCreate, "tạo kênh")
+    );
+    client.on("roleDelete", (role) =>
+      recordNukeAction(role.guild, AuditLogEvent.RoleDelete, "xóa role")
+    );
+    client.on("roleCreate", (role) =>
+      recordNukeAction(role.guild, AuditLogEvent.RoleCreate, "tạo role")
+    );
+    client.on("webhookUpdate", (ch) =>
+      recordNukeAction(ch.guild, AuditLogEvent.WebhookCreate, "tạo webhook")
+    );
+    client.on("guildBanAdd", (ban) =>
+      recordNukeAction(ban.guild, AuditLogEvent.MemberBanAdd, "ban thành viên")
+    );
+    client.on("guildMemberRemove", (member) =>
+      recordNukeAction(member.guild, AuditLogEvent.MemberKick, "kick thành viên")
+    );
+  }
 
-  // --- Sự kiện Anti-Nuke (theo Audit Log) ---
-  client.on("channelDelete", (ch) =>
-    recordNukeAction(ch.guild, AuditLogEvent.ChannelDelete, "xóa kênh")
-  );
-  client.on("channelCreate", (ch) =>
-    recordNukeAction(ch.guild, AuditLogEvent.ChannelCreate, "tạo kênh")
-  );
-  client.on("roleDelete", (role) =>
-    recordNukeAction(role.guild, AuditLogEvent.RoleDelete, "xóa role")
-  );
-  client.on("roleCreate", (role) =>
-    recordNukeAction(role.guild, AuditLogEvent.RoleCreate, "tạo role")
-  );
-  client.on("webhookUpdate", (ch) =>
-    recordNukeAction(ch.guild, AuditLogEvent.WebhookCreate, "tạo webhook")
-  );
-  client.on("guildBanAdd", (ban) =>
-    recordNukeAction(ban.guild, AuditLogEvent.MemberBanAdd, "ban thành viên")
-  );
-  client.on("guildMemberRemove", (member) =>
-    recordNukeAction(member.guild, AuditLogEvent.MemberKick, "kick thành viên")
-  );
+  // Nếu có truyền sẵn client lúc khởi tạo thì gắn luôn
+  if (client) {
+    attachClient(client);
+  }
 
   return {
     ensureConfig,
+    attachClient,
     buildPanelButton,
     buildPanelPayload,
     handleInteraction,
