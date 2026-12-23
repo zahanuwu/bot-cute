@@ -21966,8 +21966,10 @@
       "imageUrl": "",
       "phash": "",
       "prices": {
-        "vnd": 0,
-        "note": "Chua gan bang gia Nameplates"
+        "logNitro": 45000,
+        "logNoNitro": 68000,
+        "giftAccount": 135000,
+        "giftLink": 149000
       }
     },
     {
