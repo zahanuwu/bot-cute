@@ -24,9 +24,12 @@ const rawCooldown = Number(
 );
 const cooldownSeconds = Number.isFinite(rawCooldown) && rawCooldown >= 0 ? rawCooldown : 5;
 
+const rawGuildId = String(process.env.PRICECHECK_GUILD_ID || fileConfig.guildId || "").trim();
+const guildId = /^\d{17,20}$/.test(rawGuildId) ? rawGuildId : "";
+
 module.exports = {
   token: process.env.PRICECHECK_TOKEN || process.env.DISCORD_TOKEN,
-  guildId: process.env.PRICECHECK_GUILD_ID || fileConfig.guildId || "",
+  guildId,
   panelChannelId: process.env.PRICECHECK_CHANNEL_ID || fileConfig.panelChannelId || "",
   ticketChannelUrl:
     process.env.TICKET_CHANNEL_URL || fileConfig.ticketChannelUrl || "https://discord.com",
