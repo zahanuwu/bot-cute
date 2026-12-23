@@ -35,6 +35,14 @@
         "bút"
       ],
       "aliases": []
+    },
+    {
+      "banned": "token",
+      "allowed": [
+        "tuken",
+        "key"
+      ],
+      "aliases": []
     }
   ]
 }
