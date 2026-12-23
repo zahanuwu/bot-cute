@@ -58,6 +58,14 @@
         "nick phụ"
       ],
       "aliases": []
+    },
+    {
+      "banned": "tiktok",
+      "allowed": [
+        "ttok",
+        "tic toc"
+      ],
+      "aliases": []
     }
   ]
 }
