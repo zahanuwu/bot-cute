@@ -161,9 +161,18 @@ client.once("ready", async () => {
   try {
     if (isSnowflake(cfg.guildId)) {
       const gid = String(cfg.guildId).trim();
-      await rest.put(Routes.applicationGuildCommands(client.user.id, gid), {
-        body: PRICECHECK_COMMANDS,
-      });
+      const existingGuildCmds = await rest.get(
+  Routes.applicationGuildCommands(client.user.id, gid)
+);
+const keptGuildCmds = Array.isArray(existingGuildCmds)
+  ? existingGuildCmds.filter(
+      (cmd) => !PRICECHECK_COMMANDS.some((pc) => pc.name === cmd.name)
+    )
+  : [];
+const mergedGuildCmds = [...keptGuildCmds, ...PRICECHECK_COMMANDS];
+await rest.put(Routes.applicationGuildCommands(client.user.id, gid), {
+  body: mergedGuildCmds,
+});
       console.log(`[bot-pricecheck] Guild commands synced (${gid}).`);
     } else if (process.env.REGISTER_GLOBAL_COMMANDS === "true") {
       await rest.put(Routes.applicationCommands(client.user.id), {
