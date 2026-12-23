@@ -63,47 +63,9 @@ function readCurrentSettingsJson(guildIdFallback = "") {
 
   if (fs.existsSync(SETTINGS_FILE)) {
     try {
-      const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) || {};
-      base = { ...base, ...parsed };
-    } catch {}
-  }
-
-  if (!isSnowflake(base.guildId)) {
-    base.guildId = isSnowflake(guildIdFallback) ? String(guildIdFallback).trim() : "";
-  }
-  return base;
-}
-
-function getDraft(userId, guildId) {
-  if (!draftConfigs.has(userId)) {
-    draftConfigs.set(userId, readCurrentSettingsJson(guildId));
-  }
-  return draftConfigs.get(userId);
-}
-
-function applySettingsToRuntime(cfg) {
-  if (isSnowflake(cfg.guildId)) settings.guildId = String(cfg.guildId).trim();
-  settings.panelChannelId = cfg.panelChannelId || "";
-  settings.ticketChannelUrl = cfg.ticketChannelUrl || "https://discord.com";
-  settings.auditLogChannelId = cfg.auditLogChannelId || "";
-  settings.staffRoleIds = Array.isArray(cfg.staffRoleIds) ? [...cfg.staffRoleIds] : [];
-  const cd = Number(cfg.cooldownSeconds);
-  settings.cooldownMs = (Number.isFinite(cd) && cd >= 0 ? cd : 5) * 1000;
-  const hex = String(cfg.embedColor || "#FF7EB6").trim().replace(/^#/, "");
-  if (/^[0-9a-fA-F]{6}$/.test(hex)) {
-    settings.embedColor = Number.parseInt(hex, 16);
-  }
-}
-
-function savePendingHash(entry) {
-  try {
-    fs.mkdirSync(path.dirname(PENDING_HASH_FILE), { recursive: true });
-    let queue = [];
-    if (fs.existsSync(PENDING_HASH_FILE)) {
-      queue = JSON.parse(fs.readFileSync(PENDING_HASH_FILE, "utf8")) || [];
-    }
-    queue.push(entry);
-    fs.writeFileSync(PENDING_HASH_FILE, JSON.stringify(queue.slice(-500), null, 2), "utf8");
+    const body = PRICECHECK_COMMANDS.map((c) => (typeof c.toJSON === "function" ? c.toJSON() : c));
+    await rest.put(Routes.applicationCommands(client.user.id), { body });
+    console.log("[bot-pricecheck] Global commands synced.");
   } catch (err) {
     console.warn("[bot-pricecheck] savePendingHash failed:", err.message);
   }
