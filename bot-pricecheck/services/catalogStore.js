@@ -3,11 +3,13 @@ const path = require('path');
 const changelogStore = require('./changelogStore');
 
 const DATA_PATH = path.join(__dirname, '..', 'data', 'catalog.json');
+const TIERS_PATH = path.join(__dirname, '..', 'data', 'tiers.json');
 const BACKUP_DIR = path.join(__dirname, '..', 'data', 'backups');
 
 class CatalogStore {
   constructor() {
     this.data = { items: [] };
+    this.tiers = {};
     this.reload();
   }
 
@@ -15,17 +17,29 @@ class CatalogStore {
     const raw = fs.readFileSync(DATA_PATH, 'utf8');
     const parsed = JSON.parse(raw);
     this.data = Array.isArray(parsed.items) ? parsed : { items: [] };
+
+    if (fs.existsSync(TIERS_PATH)) {
+      const rawTiers = JSON.parse(fs.readFileSync(TIERS_PATH, 'utf8'));
+      this.tiers = rawTiers.tiers || {};
+    } else {
+      this.tiers = {};
+    }
+
     changelogStore.record({
       actor,
       action: 'reload',
-      target: 'catalog.json',
-      summary: `Reload ${this.data.items.length} món`,
+      target: 'catalog.json + tiers.json',
+      summary: `Reload ${this.data.items.length} món & ${Object.keys(this.tiers).length} bậc giá`,
     });
     return this.data;
   }
 
   getItems() {
     return this.data.items;
+  }
+
+  getTiers() {
+    return this.tiers;
   }
 
   backup() {
