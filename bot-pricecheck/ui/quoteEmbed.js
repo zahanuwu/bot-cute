@@ -3,9 +3,22 @@ const settings = require("../config/settings");
 
 function formatPrice(val, fallbackUrl) {
   if (typeof val === "number" && Number.isFinite(val) && val > 0) {
-    return `${val.toLocaleString("vi-VN")} VN\u0110`;
+    return `\`${val.toLocaleString("vi-VN")}\u0111\``;
   }
   return `[T\u1ea1o Ticket](${fallbackUrl})`;
+}
+
+function cleanDecorName(item) {
+  if (item?.displayName) return String(item.displayName).trim();
+  let name = String(item?.name || item?.id || "Decor Discord").trim();
+  name = name
+    .replace(/_/g, " ")
+    .replace(/\b(animated|static|image|path)\b/gi, "")
+    .replace(/\b\d{17,20}\b/g, "")
+    .replace(/\b[0-9a-f]{32}\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return name || String(item?.name || item?.id || "Decor Discord");
 }
 
 function resolveItemLink(item) {
@@ -17,14 +30,25 @@ function resolveItemLink(item) {
   return /^https?:\/\//i.test(img) ? img : "";
 }
 
+function resolveThumb(item) {
+  const candidates = [
+    item?.imageUrl,
+    Array.isArray(item?.urls) ? item.urls[0] : "",
+    /^https?:\/\/cdn\.discordapp\.com\//i.test(String(item?.url || "")) ? item.url : "",
+  ];
+  const hit = candidates.find((u) => typeof u === "string" && /^https?:\/\//i.test(u.trim()));
+  return hit ? hit.trim() : "";
+}
+
 function buildQuoteResponse(matches, modeLabel, tiers = []) {
   const ticketUrl = settings.ticketChannelUrl || "https://discord.com";
+  const serverName = settings.serverName || "Gain & I";
 
   if (!Array.isArray(matches) || matches.length === 0) {
     return {
       embeds: [
         new EmbedBuilder()
-          .setColor(settings.embedColor)
+          .setColor(settings.embedColor || "#FF7EB6")
           .setTitle(`Kh\u00f4ng t\u00ecm th\u1ea5y m\u00f3n kh\u1edbp (${modeLabel})` )
           .setDescription("Th\u1eed b\u1ea5m **Nh\u1eadp t\u00ean**, g\u1eedi \u1ea3nh c\u1eaft s\u00e1t h\u01a1n, ho\u1eb7c m\u1edf ticket \u0111\u1ec3 Staff b\u00e1o gi\u00e1."),
       ],
@@ -41,28 +65,31 @@ function buildQuoteResponse(matches, modeLabel, tiers = []) {
   const tierObj =
     typeof item.tier === "number" ? tiers.find((t) => t.tier === item.tier || t.id === item.tier) : null;
   const prices = item.prices || tierObj?.prices || {};
+  const decorName = cleanDecorName(item);
   const itemLink = resolveItemLink(item);
-  const thumbUrl =
-    typeof item.imageUrl === "string" && /^https?:\/\//i.test(item.imageUrl.trim())
-      ? item.imageUrl.trim()
-      : "";
+  const thumbUrl = resolveThumb(item);
+
+  const desc = [
+    `\u0b68\u0b67\u30fb**${decorName.toUpperCase()}**`,
+    `> \u2317\u30fbServer: \`${serverName}\``,
+    "",
+    `\u208a\u02da\u22b9 **PRICE LIST**`,
+    "",
+    `\u30fbLog c\u00f3 Nitro\u3000\u3000${formatPrice(prices.logNitro, ticketUrl)}`,
+    `\u30fbLog kh\u00f4ng Nitro ${formatPrice(prices.logNoNitro, ticketUrl)}`,
+    `\u30fbGift nh\u1eadn link\u3000${formatPrice(prices.giftLink, ticketUrl)}`,
+    `\u30fbGift gi\u1eef trong acc ${formatPrice(prices.giftAccount, ticketUrl)}`,
+    "",
+    `\u0b68\u0b67\u30fb**SACHI SERVICE**`,
+    `*choose your favorite decor \u2661*`,
+    itemLink ? `\n**Link:** [M\u1edf tr\u00ean Discord Shop](${itemLink})` : null,
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
 
   const embed = new EmbedBuilder()
-    .setColor(settings.embedColor)
-    .setTitle(item.name || item.id || "Decor Discord")
-    .setDescription(
-      [
-        item.tier ? `**B\u1eadc gi\u00e1:** Tier ${item.tier}/17` : null,
-        typeof top.score === "number" ? `**\u0110\u1ed9 kh\u1edbp (${modeLabel}):** ${Math.round(top.score * 100)}%` : null,
-        itemLink ? `**Link m\u00f3n:** ${itemLink}` : null,
-        `\u2022 **Log c\u00f3 Nitro:** ${formatPrice(prices.logNitro, ticketUrl)}` ,
-        `\u2022 **Log kh\u00f4ng Nitro:** ${formatPrice(prices.logNoNitro, ticketUrl)}` ,
-        `\u2022 **Gift gi\u1eef trong acc:** ${formatPrice(prices.giftAccount, ticketUrl)}` ,
-        `\u2022 **Gift nh\u1eadn link v\u1ec1 tk:** ${formatPrice(prices.giftLink, ticketUrl)}` ,
-      ]
-        .filter(Boolean)
-        .join("\n")
-    );
+    .setColor(settings.embedColor || "#FF7EB6")
+    .setDescription(desc);
 
   if (thumbUrl) {
     embed.setThumbnail(thumbUrl);
