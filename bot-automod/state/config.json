@@ -23,7 +23,7 @@
     ]
   },
   "toggles": {
-    "checkMessageUpdate": true,
+    "checkMessageUpdate": false,
     "checkAutoModExecution": true,
     "antiLink": false,
     "antiInvite": false,
