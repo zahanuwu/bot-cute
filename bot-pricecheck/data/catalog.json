@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "id": "spiderman-pack",
+      "name": "Gói Người Nhện",
+      "subtitle": "Gói combo · 3 vật phẩm",
+      "aliases": ["nguoi nhen", "spider", "nhện logo", "decor spider"],
+      "urls": ["https://cdn.discordapp.com/attachments/example/spiderman.png"],
+      "imageUrl": "https://cdn.discordapp.com/attachments/example/spiderman.png",
+      "phash": "",
+      "comboNote": "Có hỗ trợ mua lẻ từng món — mở ticket để báo thêm",
+      "prices": {
+        "logNitro": 45000,
+        "logNoNitro": 68000,
+        "giftAccount": 135000,
+        "giftLink": 149000
+      },
+      "trustScore": 0
+    }
+  ]
+}
