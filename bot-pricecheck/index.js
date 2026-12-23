@@ -160,7 +160,10 @@ client.once("ready", async () => {
 
   try {
     const body = PRICECHECK_COMMANDS.map((c) => (typeof c.toJSON === "function" ? c.toJSON() : c));
-    await rest.put(Routes.applicationCommands(client.user.id), { body });
+    const existingCmds = await rest.get(Routes.applicationCommands(client.user.id)).catch(() => []);
+    const entryPointCmd = Array.isArray(existingCmds) ? existingCmds.find((cmd) => cmd && cmd.type === 4) : null;
+    const mergedBody = entryPointCmd ? [...body, entryPointCmd] : body;
+    await rest.put(Routes.applicationCommands(client.user.id), { body: mergedBody });
     console.log("[bot-pricecheck] Global commands synced.");
   } catch (err) {
     console.error("[bot-pricecheck] register commands failed:", err?.rawError || err);
