@@ -7,7 +7,26 @@ async function saveSettingsToGitHub(
   newConfig,
   commitMessage = "chore(pricecheck): update settings.json"
 ) {
-  fs.writeFileSync(SETTINGS_PATH, JSON.stringify(newConfig, null, 2), "utf8");
+  const normalized = {
+    guildId: /^\d{17,20}$/.test(String(newConfig?.guildId || "").trim())
+      ? String(newConfig.guildId).trim()
+      : "",
+    panelChannelId: String(newConfig?.panelChannelId || "").trim(),
+    ticketChannelUrl: String(newConfig?.ticketChannelUrl || "https://discord.com").trim(),
+    auditLogChannelId: String(newConfig?.auditLogChannelId || "").trim(),
+    staffRoleIds: Array.isArray(newConfig?.staffRoleIds)
+      ? newConfig.staffRoleIds.map((id) => String(id).trim()).filter(Boolean)
+      : [],
+    cooldownSeconds:
+      Number.isFinite(Number(newConfig?.cooldownSeconds)) && Number(newConfig.cooldownSeconds) >= 0
+        ? Number(newConfig.cooldownSeconds)
+        : 5,
+    embedColor: /^#?[0-9a-fA-F]{6}$/.test(String(newConfig?.embedColor || "").trim())
+      ? `#${String(newConfig.embedColor).trim().replace(/^#/, "").toUpperCase()}`
+      : "#FF7EB6",
+  };
+
+  fs.writeFileSync(SETTINGS_PATH, JSON.stringify(normalized, null, 2), "utf8");
 
   const token = process.env.GITHUB_TOKEN;
   const repo = process.env.GITHUB_REPO || "zahanuwu/bot-cute";
@@ -36,7 +55,7 @@ async function saveSettingsToGitHub(
     sha = existing.sha;
   }
 
-  const content = Buffer.from(JSON.stringify(newConfig, null, 2), "utf8").toString("base64");
+  const content = Buffer.from(JSON.stringify(normalized, null, 2), "utf8").toString("base64");
   const putRes = await fetch(apiUrl, {
     method: "PUT",
     headers,
@@ -53,7 +72,7 @@ async function saveSettingsToGitHub(
     throw new Error(`GitHub PUT failed (${putRes.status}): ${errText}`);
   }
 
-  return { savedLocal: true, savedGitHub: true };
+  return { savedLocal: true, savedGitHub: true, settings: normalized };
 }
 
 module.exports = { saveSettingsToGitHub };
