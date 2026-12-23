@@ -417,6 +417,35 @@ client.on("interactionCreate", async (interaction) => {
         });
       }
 
+
+      if (interaction.customId === "pc_modal_image") {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+        const rawFiles =
+          interaction.fields?.fields?.get("decor_file")?.attachments ||
+          interaction.fields?.getUploadedFiles?.("decor_file");
+        const attachment =
+          rawFiles?.first?.() || (Array.isArray(rawFiles) ? rawFiles[0] : null);
+        if (!attachment?.url) {
+          return interaction.editReply({ content: "Chưa nhận được file ảnh từ modal." });
+        }
+        const res = await fetch(attachment.url);
+        const buf = Buffer.from(await res.arrayBuffer());
+        const matches = await matchByImageBuffer(buf, catalogStore.getItems());
+        if (!matches.length && typeof computeAHash === "function" && typeof savePendingHash === "function") {
+          const phash = await computeAHash(buf).catch(() => "");
+          savePendingHash({
+            id: `pending-${Date.now()}`,
+            name: attachment.name || "decor-pending",
+            imageUrl: attachment.url,
+            url: attachment.url,
+            phash,
+            userId: interaction.user.id,
+            createdAt: new Date().toISOString(),
+          });
+        }
+        await sendAuditLog(interaction.guild, `🖼 <@${interaction.user.id}> check ảnh (modal)`);
+        return interaction.editReply(buildQuoteResponse(matches, "ảnh", catalogStore.getTiers()));
+      }
       if (interaction.customId === "pc_modal_link") {
         const url = interaction.fields.getTextInputValue("query_link");
         const matches = matchByLink(url, items);
