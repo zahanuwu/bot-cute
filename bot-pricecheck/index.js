@@ -52,7 +52,7 @@ client.once('ready', async () => {
       .setDescription('Đăng bảng check giá 3 nút vào kênh hiện tại'),
     new SlashCommandBuilder()
       .setName('price-reload')
-      .setDescription('Reload catalog.json không cần restart'),
+      .setDescription('Reload catalog.json + tiers.json không cần restart'),
     new SlashCommandBuilder()
       .setName('price-history')
       .setDescription('Xem 5 thay đổi gần nhất của kho giá'),
@@ -65,6 +65,7 @@ client.once('ready', async () => {
       .addIntegerOption((o) => o.setName('log_no_nitro').setDescription('Giá Log không Nitro').setRequired(true))
       .addIntegerOption((o) => o.setName('gift_acc').setDescription('Giá Gift giữ trong acc').setRequired(true))
       .addIntegerOption((o) => o.setName('gift_link').setDescription('Giá Gift nhận link về tk').setRequired(true))
+      .addIntegerOption((o) => o.setName('tier').setDescription('Bậc giá 1-17 (tùy chọn)').setRequired(false))
       .addAttachmentOption((o) => o.setName('image').setDescription('Ảnh mẫu').setRequired(false)),
   ].map((c) => c.toJSON());
 
@@ -106,6 +107,7 @@ client.on('interactionCreate', async (interaction) => {
 
       if (interaction.commandName === 'price-add') {
         const att = interaction.options.getAttachment('image');
+        const tier = interaction.options.getInteger('tier');
         let phash = '';
         let imageUrl = att?.url || '';
         if (att?.url) {
@@ -114,21 +116,21 @@ client.on('interactionCreate', async (interaction) => {
           phash = await computeAHash(buf);
         }
 
-        catalogStore.upsertItem(
-          {
-            id: interaction.options.getString('id'),
-            name: interaction.options.getString('name'),
-            imageUrl,
-            phash,
-            prices: {
-              logNitro: interaction.options.getInteger('log_nitro'),
-              logNoNitro: interaction.options.getInteger('log_no_nitro'),
-              giftAccount: interaction.options.getInteger('gift_acc'),
-              giftLink: interaction.options.getInteger('gift_link'),
-            },
+        const item = {
+          id: interaction.options.getString('id'),
+          name: interaction.options.getString('name'),
+          imageUrl,
+          phash,
+          prices: {
+            logNitro: interaction.options.getInteger('log_nitro'),
+            logNoNitro: interaction.options.getInteger('log_no_nitro'),
+            giftAccount: interaction.options.getInteger('gift_acc'),
+            giftLink: interaction.options.getInteger('gift_link'),
           },
-          interaction.user.tag
-        );
+        };
+        if (typeof tier === 'number') item.tier = tier;
+
+        catalogStore.upsertItem(item, interaction.user.tag);
 
         return interaction.reply({ content: 'Đã lưu món, cập nhật hash & ghi changelog.', flags: MessageFlags.Ephemeral });
       }
@@ -199,13 +201,14 @@ client.on('interactionCreate', async (interaction) => {
 
     if (interaction.isModalSubmit()) {
       const items = catalogStore.getItems();
+      const tiers = catalogStore.getTiers();
 
       if (interaction.customId === 'pc_modal_name') {
         const q = interaction.fields.getTextInputValue('query_name');
         const matches = matchByName(q, items);
         await sendAuditLog(interaction.guild, `🔎 <@${interaction.user.id}> tìm tên: "${q}"`);
         return interaction.reply({
-          ...buildQuoteResponse(matches, 'tên'),
+          ...buildQuoteResponse(matches, 'tên', tiers),
           flags: MessageFlags.Ephemeral,
         });
       }
@@ -215,7 +218,7 @@ client.on('interactionCreate', async (interaction) => {
         const matches = matchByLink(url, items);
         await sendAuditLog(interaction.guild, `🔗 <@${interaction.user.id}> tìm link: ${url}`);
         return interaction.reply({
-          ...buildQuoteResponse(matches, 'link'),
+          ...buildQuoteResponse(matches, 'link', tiers),
           flags: MessageFlags.Ephemeral,
         });
       }
@@ -233,7 +236,7 @@ client.on('interactionCreate', async (interaction) => {
         const matches = await matchByImageBuffer(buf, items);
         await sendAuditLog(interaction.guild, `🖼 <@${interaction.user.id}> check ảnh`);
         return interaction.reply({
-          ...buildQuoteResponse(matches, 'ảnh'),
+          ...buildQuoteResponse(matches, 'ảnh', tiers),
           flags: MessageFlags.Ephemeral,
         });
       }
