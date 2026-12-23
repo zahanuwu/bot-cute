@@ -66,6 +66,14 @@
         "tic toc"
       ],
       "aliases": []
+    },
+    {
+      "banned": "facebook",
+      "allowed": [
+        "fb",
+        "phở bò"
+      ],
+      "aliases": []
     }
   ]
 }
