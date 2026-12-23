@@ -33,7 +33,7 @@
     "windowSec": 10,
     "minAccountDays": 7,
     "action": "quarantine",
-    "quarantineRoleId": null,
+    "quarantineRoleId": "1583129941053014056",
     "lockedChannels": []
   },
   "antiNuke": {
