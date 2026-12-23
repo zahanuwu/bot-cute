@@ -297,7 +297,7 @@ function createAntiRaidModule({
 
   async function handleInteraction(interaction) {
     if (interaction.isButton() && interaction.customId === "ar_panel") {
-      await interaction.reply({ ...buildPanelPayload(), ephemeral: true });
+      await interaction.reply({ ...buildPanelPayload(), flags: MessageFlags.Ephemeral });
       return true;
     }
 
