@@ -63,7 +63,7 @@ function matchByLink(url, items = []) {
   if (!q) return [];
   return items
     .map((item) => {
-      const img = normalizeText(item.imageUrl);
+      const img = normalizeText(item.imageUrl || item.url);
       const score = img && (img === q || img.includes(q) || q.includes(img)) ? 0.95 : 0;
       return { item, score };
     })
@@ -80,6 +80,7 @@ async function matchByImageBuffer(buffer, items = []) {
       const score = Math.max(0, (64 - dist) / 64);
       return { item, score, dist };
     })
+    .filter((x) => x.score >= 0.65)
     .sort((a, b) => b.score - a.score)
     .slice(0, 5);
 }
