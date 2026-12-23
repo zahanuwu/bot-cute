@@ -40,7 +40,7 @@
     "enabled": true,
     "actionLimit": 3,
     "windowSec": 15,
-    "punishment": "strip",
+    "punishment": "kick",
     "whitelistIds": []
   }
 }
