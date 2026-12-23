@@ -75,6 +75,9 @@ function buildQuoteResponse(matches, modeLabel, tiers = []) {
   const decorName = cleanDecorName(item);
   const itemLink = resolveItemLink(item);
   const thumbUrl = resolveThumb(item);
+  const { baseNitro, baseNoNitro } = resolveBasePrices(item, tierObj);
+  const baseNitroLine = `> ? Gi? g?c (C? Nitro): **${formatBaseVnd(baseNitro)}**`;
+  const baseNoNitroLine = `> ? Gi? g?c (Kh?ng Nitro): **${formatBaseVnd(baseNoNitro)}**`;
 
   const desc = [
     `\u0b68\u0b67\u30fb**${decorName.toUpperCase()}**`,
@@ -114,4 +117,15 @@ function buildQuoteResponse(matches, modeLabel, tiers = []) {
   };
 }
 
+function formatBaseVnd(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return "Li?n h?";
+  return `${n.toLocaleString("en-US").replace(/,/g, ".")}?`;
+}
+
+function resolveBasePrices(item, tierObj) {
+  const baseNitro = item?.baseNitro ?? tierObj?.baseNitro ?? tierObj?.nitro?.base ?? null;
+  const baseNoNitro = item?.baseNoNitro ?? tierObj?.baseNoNitro ?? tierObj?.noNitro?.base ?? null;
+  return { baseNitro, baseNoNitro };
+}
 module.exports = { buildQuoteResponse };
