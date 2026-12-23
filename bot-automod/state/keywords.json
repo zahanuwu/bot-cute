@@ -6,7 +6,11 @@
   "rules": [
     {
       "banned": "youtube",
-      "allowed": "yt / ytb",
+      "allowed": [
+        "yt",
+        "ytb",
+        "yêu từ bé"
+      ],
       "aliases": [
         "y0utube",
         "y.t",
