@@ -141,7 +141,7 @@ async function sendAuditLog(guild, text) {
 client.once("ready", async () => {
   console.log(`[bot-pricecheck] Online: ${client.user.tag}`);
 
-  if (process.env.SKIP_COMMAND_REGISTER === "true" || !settings.token) return;
+  return; // Disabled: use scripts/sync-commands.js
 
   const cfg = readCurrentSettingsJson();
   const rest = new REST({ version: "10" }).setToken(settings.token);

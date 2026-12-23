@@ -212,7 +212,7 @@ new SlashCommandBuilder()
     if (entryPointCmd) payload.push(entryPointCmd.toJSON());
 
     const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
-    await rest.put(Routes.applicationCommands(client.user.id), { body: payload });
+    // await rest.put(Routes.applicationCommands(client.user.id), { body: payload }); // Disabled: use scripts/sync-commands.js
     logInfo('✅ Đã đăng ký lệnh /setup-welcome và /test-welcome thành công!');
   } catch (err) {
     logError('Lỗi đăng ký lệnh Slash:', err);
