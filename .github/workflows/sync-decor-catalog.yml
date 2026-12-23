@@ -1,0 +1,40 @@
+name: Sync Decor Catalog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "bot-pricecheck/data/discord-decor-dump.json"
+      - "bot-pricecheck/data/pending-hash.json"
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install bot-pricecheck deps
+        run: npm --prefix bot-pricecheck ci --omit=dev || npm --prefix bot-pricecheck install --omit=dev
+
+      - name: Import decor dump (metadata only by default)
+        env:
+          HASH_ON_IMPORT: "false"
+          IMPORT_CONCURRENCY: "8"
+        run: node bot-pricecheck/scripts/import-decor.js
+
+      - name: Commit updated catalog.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bot-pricecheck/data/catalog.json bot-pricecheck/data/pending-hash.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore(pricecheck): auto-sync catalog.json [skip ci]"
+            git push
+          fi
