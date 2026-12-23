@@ -297,27 +297,35 @@ client.on("interactionCreate", async (interaction) => {
       }
 
       if (interaction.customId === "pc_open_image") {
-        await rest.post(Routes.interactionCallback(interaction.id, interaction.token), {
-          body: {
-            type: 9,
-            data: {
-              custom_id: "pc_modal_image",
-              title: "Check gi? b?ng ?nh decor",
-              components: [
-                {
-                  type: 18,
-                  label: "?nh/file decor Discord",
-                  component: {
-                    type: 19,
-                    custom_id: "decor_file",
-                    required: true,
+        try {
+          await rest.post(Routes.interactionCallback(interaction.id, interaction.token), {
+            body: {
+              type: 9,
+              data: {
+                custom_id: "pc_modal_image",
+                title: "Check gi? b?ng ?nh decor",
+                components: [
+                  {
+                    type: 18,
+                    label: "?nh/file decor Discord",
+                    component: {
+                      type: 19,
+                      custom_id: "decor_file",
+                      required: true,
+                    },
                   },
-                },
-              ],
+                ],
+              },
             },
-          },
-        });
-        return;
+          });
+          return;
+        } catch (err) {
+          console.error("[bot-pricecheck] raw modal failed:", err?.rawError || err?.message || err);
+          return interaction.reply({
+            content: "Discord ch?a m? ???c modal t?i file tr?n b?n n?y. Th? l?i sau ho?c d?ng Nh?p t?n / Nh?p link.",
+            flags: MessageFlags.Ephemeral,
+          });
+        }
       }
 
       if (interaction.customId === "pc_open_name") {
