@@ -2,15 +2,26 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('
 const settings = require('../config/settings');
 
 function formatVnd(n) {
-  return `${Number(n || 0).toLocaleString('vi-VN')}đ`;
+  return `${Number(n).toLocaleString('vi-VN')}đ`;
 }
 
-function buildQuoteResponse(matches, modeLabel) {
+function buildPriceLine(label, value, ticketUrl) {
+  if (typeof value === 'number' && !Number.isNaN(value)) {
+    return `**${label}:** ${formatVnd(value)}`;
+  }
+  return `**${label}:** Cần báo giá — [liên hệ ticket](${ticketUrl})`;
+}
+
+function buildQuoteResponse(matches, modeLabel, tierTable = {}) {
+  const ticketUrl = settings.ticketChannelUrl;
+
   if (!matches.length) {
     const embed = new EmbedBuilder()
       .setColor(settings.embedColor)
       .setTitle('Gain & I · Không tìm thấy món khớp')
-      .setDescription('Thử bấm **Nhập tên** hoặc **Nhập link** để đối chiếu lại.');
+      .setDescription(
+        `Thử bấm **Nhập tên** hoặc **Nhập link**, hoặc [liên hệ ticket](${ticketUrl}).`
+      );
 
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
@@ -27,7 +38,21 @@ function buildQuoteResponse(matches, modeLabel) {
   }
 
   const top = matches[0].item;
+  const tier = top.tier ? tierTable[String(top.tier)] : null;
   const p = top.prices || {};
+
+  const logNitro = p.logNitro ?? tier?.nitro?.log ?? null;
+  const logNoNitro = p.logNoNitro ?? tier?.noNitro?.log ?? null;
+  const giftAcc = p.giftAccount ?? tier?.nitro?.giftAcc ?? tier?.noNitro?.giftAcc ?? null;
+  const giftLink = p.giftLink ?? tier?.nitro?.giftLink ?? tier?.noNitro?.giftLink ?? null;
+
+  const priceLines = [
+    buildPriceLine('Log có Nitro', logNitro, ticketUrl),
+    buildPriceLine('Log không Nitro', logNoNitro, ticketUrl),
+    buildPriceLine('Gift giữ trong acc', giftAcc, ticketUrl),
+    buildPriceLine('Gift nhận link về tk', giftLink, ticketUrl),
+  ];
+
   const suggestions = matches
     .slice(0, 3)
     .map((m, i) => {
@@ -39,10 +64,7 @@ function buildQuoteResponse(matches, modeLabel) {
   const lines = [
     top.subtitle ? `*${top.subtitle}*` : null,
     '',
-    `**Log có Nitro:** ${formatVnd(p.logNitro)}`,
-    `**Log không Nitro:** ${formatVnd(p.logNoNitro)}`,
-    `**Gift giữ trong acc:** ${formatVnd(p.giftAccount)}`,
-    `**Gift nhận link về tk:** ${formatVnd(p.giftLink)}`,
+    ...priceLines,
     top.comboNote ? `\n💡 ${top.comboNote}` : null,
     `\n**Gợi ý gần nhất (${modeLabel}):**\n${suggestions}`,
   ]
@@ -62,7 +84,7 @@ function buildQuoteResponse(matches, modeLabel) {
     new ButtonBuilder()
       .setLabel('Mua (Tạo Ticket)')
       .setStyle(ButtonStyle.Link)
-      .setURL(settings.ticketChannelUrl)
+      .setURL(ticketUrl)
   );
 
   const confirmRow = new ActionRowBuilder().addComponents(
