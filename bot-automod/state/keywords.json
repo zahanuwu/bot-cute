@@ -1,0 +1,18 @@
+{
+  "whitelistPhrases": [
+    "combo gain & i",
+    "voucher g&i"
+  ],
+  "rules": [
+    {
+      "banned": "youtube",
+      "allowed": "yt / ytb",
+      "aliases": [
+        "y0utube",
+        "y.t",
+        "y-t",
+        "ytb"
+      ]
+    }
+  ]
+}
