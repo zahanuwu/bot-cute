@@ -404,7 +404,7 @@ function createAntiRaidModule({
       return true;
     }
 
-    if (interaction.isModalSubmit() && interaction.customId === "ar_thresholds_modal") {
+        if (interaction.isModalSubmit() && interaction.customId === "ar_thresholds_modal") {
       const { ar } = ensureConfig();
       ar.joinLimit = Math.max(2, Number(interaction.fields.getTextInputValue("joinLimit")) || 5);
       ar.windowSec = Math.max(3, Number(interaction.fields.getTextInputValue("windowSec")) || 10);
@@ -412,10 +412,10 @@ function createAntiRaidModule({
         0,
         Number(interaction.fields.getTextInputValue("minAccountDays")) || 7
       );
-      saveConfig();
+      await saveConfig();
       await interaction.reply({
         content: `✅ Đã lưu Anti-Raid: **${ar.joinLimit} người / ${ar.windowSec}s**, acc ≥ **${ar.minAccountDays} ngày**.`,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return true;
     }
@@ -424,10 +424,10 @@ function createAntiRaidModule({
       const { an } = ensureConfig();
       an.actionLimit = Math.max(2, Number(interaction.fields.getTextInputValue("actionLimit")) || 3);
       an.windowSec = Math.max(5, Number(interaction.fields.getTextInputValue("windowSec")) || 15);
-      saveConfig();
+      await saveConfig();
       await interaction.reply({
         content: `✅ Đã lưu Anti-Nuke: **${an.actionLimit} thao tác / ${an.windowSec}s**.`,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return true;
     }
@@ -471,7 +471,6 @@ function createAntiRaidModule({
       const recent = (joinTracker.get(member.guild.id) || []).filter((t) => now - t <= windowMs);
       recent.push(now);
       joinTracker.set(member.guild.id, recent);
-
       const accountAgeDays = (now - member.user.createdTimestamp) / 86_400_000;
       const isSpike = recent.length >= ar.joinLimit;
       const isYoung = ar.minAccountDays > 0 && accountAgeDays < ar.minAccountDays;
