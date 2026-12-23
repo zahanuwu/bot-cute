@@ -1,9 +1,9 @@
 {
   "guildId": "1583123655456456769",
-  "panelChannelId": "YOUR_PANEL_CHANNEL_ID",
-  "ticketChannelUrl": "https://discord.com/channels/YOUR_GUILD_ID/YOUR_TICKET_CHANNEL_ID",
-  "auditLogChannelId": "YOUR_LOG_CHANNEL_ID",
-  "staffRoleIds": ["ROLE_ID_1", "ROLE_ID_2"],
+  "panelChannelId": "",
+  "ticketChannelUrl": "https://discord.com",
+  "auditLogChannelId": "",
+  "staffRoleIds": [],
   "cooldownSeconds": 5,
   "embedColor": "#FF7EB6"
 }
