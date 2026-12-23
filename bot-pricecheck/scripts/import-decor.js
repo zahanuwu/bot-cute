@@ -65,19 +65,12 @@ async function main() {
       } catch {}
     }
 
-    const tier =
-      typeof row.tier === "number"
-        ? row.tier
-        : typeof prev.tier === "number"
-          ? prev.tier
-          : null;
-
     const srcPrices = row.prices || prev.prices || {};
     byId.set(id, {
       ...prev,
       id,
       name: String(row.name || prev.name || id).trim(),
-      tier,
+      tier: typeof row.tier === "number" ? row.tier : prev.tier ?? null,
       url,
       imageUrl,
       phash,
@@ -93,7 +86,6 @@ async function main() {
     else added += 1;
   });
 
-  // Tự gộp thêm các mẫu ảnh đã được gom từ thread vào catalog nếu có hash
   const remainingPending = [];
   for (const entry of Array.isArray(pending) ? pending : []) {
     if (entry?.id && entry?.phash && !byId.has(String(entry.id))) {
@@ -104,12 +96,7 @@ async function main() {
         url: entry.url || entry.imageUrl || "",
         imageUrl: entry.imageUrl || "",
         phash: entry.phash,
-        prices: entry.prices || {
-          logNitro: null,
-          logNoNitro: null,
-          giftAccount: null,
-          giftLink: null,
-        },
+        prices: entry.prices || { logNitro: null, logNoNitro: null, giftAccount: null, giftLink: null },
       });
       added += 1;
     } else {
@@ -118,12 +105,12 @@ async function main() {
   }
 
   catalog.items = Array.from(byId.values());
+  fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(CATALOG_PATH, JSON.stringify(catalog, null, 2), "utf8");
-  fs.writeFileSync(PENDING_PATH, JSON.stringify(remainingPending, null, 2), "utf8");
-
-  console.log(
-    `[import-decor] total=${catalog.items.length}, added=${added}, updated=${updated}, hashed=${hashed}`
-  );
+  if (fs.existsSync(PENDING_PATH)) {
+    fs.writeFileSync(PENDING_PATH, JSON.stringify(remainingPending, null, 2), "utf8");
+  }
+  console.log(`[import-decor] total=${catalog.items.length}, added=${added}, updated=${updated}, hashed=${hashed}`);
 }
 
 main().catch((err) => {
