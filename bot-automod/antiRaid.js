@@ -9,6 +9,7 @@ const {
   TextInputStyle,
   ChannelType,
   AuditLogEvent,
+  MessageFlags,
 } = require("discord.js");
 
 const DEFAULT_ANTI_RAID = Object.freeze({
