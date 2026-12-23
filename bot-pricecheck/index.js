@@ -163,17 +163,38 @@ client.once("ready", async () => {
     if (isSnowflake(resolvedGuildId)) {
       const gid = String(resolvedGuildId).trim();
       const existingGuildCmds = await rest.get(
-  Routes.applicationGuildCommands(client.user.id, gid)
-);
-const keptGuildCmds = Array.isArray(existingGuildCmds)
-  ? existingGuildCmds.filter(
-      (cmd) => !PRICECHECK_COMMANDS.some((pc) => pc.name === cmd.name)
-    )
-  : [];
-const mergedGuildCmds = [...keptGuildCmds, ...PRICECHECK_COMMANDS];
-await rest.put(Routes.applicationGuildCommands(client.user.id, gid), {
-  body: mergedGuildCmds,
-});
+        Routes.applicationGuildCommands(client.user.id, gid)
+      );
+      const sanitizeCmd = (cmd) => {
+        if (!cmd || typeof cmd !== "object") return null;
+        if (typeof cmd.toJSON === "function") return cmd.toJSON();
+        const type = cmd.type ?? 1;
+        if (type !== 1) return null;
+        const out = {
+          name: cmd.name,
+          description: cmd.description || "Command",
+          type: 1,
+        };
+        if (Array.isArray(cmd.options) && cmd.options.length) out.options = cmd.options;
+        if (typeof cmd.dm_permission === "boolean") out.dm_permission = cmd.dm_permission;
+        if (cmd.default_member_permissions) out.default_member_permissions = String(cmd.default_member_permissions);
+        if (cmd.contexts) out.contexts = cmd.contexts;
+        if (cmd.integration_types) out.integration_types = cmd.integration_types;
+        return out;
+      };
+      const keptGuildCmds = Array.isArray(existingGuildCmds)
+        ? existingGuildCmds
+            .filter((cmd) => !PRICECHECK_COMMANDS.some((pc) => pc.name === cmd.name))
+            .map(sanitizeCmd)
+            .filter(Boolean)
+        : [];
+      const pricecheckJson = PRICECHECK_COMMANDS.map((pc) =>
+        typeof pc.toJSON === "function" ? pc.toJSON() : pc
+      );
+      const mergedGuildCmds = [...keptGuildCmds, ...pricecheckJson];
+      await rest.put(Routes.applicationGuildCommands(client.user.id, gid), {
+        body: mergedGuildCmds,
+      });
       console.log(`[bot-pricecheck] Guild commands synced (${gid}).`);
     } else if (process.env.REGISTER_GLOBAL_COMMANDS === "true") {
       await rest.put(Routes.applicationCommands(client.user.id), {
