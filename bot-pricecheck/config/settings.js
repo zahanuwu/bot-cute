@@ -5,8 +5,24 @@ const SETTINGS_PATH = path.join(__dirname, "settings.json");
 let fileConfig = {};
 
 if (fs.existsSync(SETTINGS_PATH)) {
-  fileConfig = JSON.parse(fs.readFileSync(SETTINGS_PATH, "utf8"));
+  try {
+    fileConfig = JSON.parse(fs.readFileSync(SETTINGS_PATH, "utf8")) || {};
+  } catch (err) {
+    console.error("[bot-pricecheck] Invalid settings.json, using defaults:", err.message);
+    fileConfig = {};
+  }
 }
+
+function parseHexColor(input, fallbackHex = "#FF7EB6") {
+  const raw = String(input || fallbackHex).trim().replace(/^#/, "");
+  const clean = /^[0-9a-fA-F]{6}$/.test(raw) ? raw : fallbackHex.replace(/^#/, "");
+  return Number.parseInt(clean, 16);
+}
+
+const rawCooldown = Number(
+  process.env.COOLDOWN_SECONDS ?? fileConfig.cooldownSeconds ?? 5
+);
+const cooldownSeconds = Number.isFinite(rawCooldown) && rawCooldown >= 0 ? rawCooldown : 5;
 
 module.exports = {
   token: process.env.PRICECHECK_TOKEN || process.env.DISCORD_TOKEN,
@@ -19,11 +35,8 @@ module.exports = {
   staffRoleIds: process.env.STAFF_ROLE_IDS
     ? process.env.STAFF_ROLE_IDS.split(",").map((s) => s.trim()).filter(Boolean)
     : Array.isArray(fileConfig.staffRoleIds)
-      ? fileConfig.staffRoleIds
+      ? fileConfig.staffRoleIds.map((s) => String(s).trim()).filter(Boolean)
       : [],
-  cooldownMs:
-    (Number(process.env.COOLDOWN_SECONDS) || Number(fileConfig.cooldownSeconds) || 5) * 1000,
-  embedColor: Number(
-    (process.env.EMBED_COLOR || fileConfig.embedColor || "#FF7EB6").replace("#", "0x")
-  ),
+  cooldownMs: cooldownSeconds * 1000,
+  embedColor: parseHexColor(process.env.EMBED_COLOR || fileConfig.embedColor, "#FF7EB6"),
 };
