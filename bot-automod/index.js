@@ -44,7 +44,7 @@ const defaultKeywords = {
   rules: [{ banned: "youtube", allowed: "yt / ytb", aliases: ["y0utube", "y.t", "y-t", "ytb"] }]
 };
 
-const config = fs.existsSync(configPath)
+let config = fs.existsSync(configPath)
   ? { ...defaultConfig, ...JSON.parse(fs.readFileSync(configPath, "utf8")) }
   : { ...defaultConfig };
 let keywords = fs.existsSync(keywordsPath)
