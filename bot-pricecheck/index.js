@@ -1,3 +1,5 @@
+const fs = require("fs");
+const path = require("path");
 const {
   Client,
   GatewayIntentBits,
@@ -6,6 +8,7 @@ const {
   TextInputStyle,
   ActionRowBuilder,
   MessageFlags,
+  PermissionFlagsBits,
   SlashCommandBuilder,
   REST,
   Routes,
@@ -15,9 +18,13 @@ require("dotenv").config();
 const settings = require("./config/settings");
 const catalogStore = require("./services/catalogStore");
 const changelogStore = require("./services/changelogStore");
+const { saveSettingsToGitHub } = require("./services/githubSync");
 const { matchByName, matchByLink, matchByImageBuffer, computeAHash } = require("./services/matcher");
 const { buildPanelMessage } = require("./ui/panel");
 const { buildQuoteResponse } = require("./ui/quoteEmbed");
+const { buildSettingsPanel } = require("./ui/settingsPanel");
+
+const SETTINGS_FILE = path.join(__dirname, "config", "settings.json");
 
 process.on("unhandledRejection", (err) => {
   console.error("[bot-pricecheck] unhandledRejection:", err);
@@ -28,8 +35,43 @@ process.on("uncaughtException", (err) => {
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const cooldowns = new Map();
+const draftConfigs = new Map();
+
+function readCurrentSettingsJson(guildIdFallback = "") {
+  let base = {
+    guildId: guildIdFallback || settings.guildId || "",
+    panelChannelId: settings.panelChannelId || "",
+    ticketChannelUrl: settings.ticketChannelUrl || "https://discord.com",
+    auditLogChannelId: settings.auditLogChannelId || "",
+    staffRoleIds: Array.isArray(settings.staffRoleIds) ? [...settings.staffRoleIds] : [],
+    cooldownSeconds: Math.max(0, Math.round((settings.cooldownMs || 5000) / 1000)),
+    embedColor: `#${(settings.embedColor ?? 0xff7eb6).toString(16).padStart(6, "0").toUpperCase()}`,
+  };
+
+  if (fs.existsSync(SETTINGS_FILE)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) || {};
+      base = { ...base, ...parsed };
+    } catch {}
+  }
+
+  if (guildIdFallback && !/^\d{17,20}$/.test(String(base.guildId || ""))) {
+    base.guildId = guildIdFallback;
+  }
+  return base;
+}
+
+function getDraft(userId, guildId) {
+  if (!draftConfigs.has(userId)) {
+    draftConfigs.set(userId, readCurrentSettingsJson(guildId));
+  }
+  return draftConfigs.get(userId);
+}
 
 const PRICECHECK_COMMANDS = [
+  new SlashCommandBuilder()
+    .setName("price-config")
+    .setDescription("Mở bảng cài đặt kênh/role/ticket & lưu lên GitHub"),
   new SlashCommandBuilder()
     .setName("price-panel")
     .setDescription("Đăng bảng check giá 3 nút vào kênh hiện tại"),
@@ -54,7 +96,10 @@ const PRICECHECK_COMMANDS = [
 
 function isStaff(member) {
   if (!member) return false;
-  return settings.staffRoleIds.some((id) => member.roles?.cache?.has(id));
+  if (member.permissions?.has(PermissionFlagsBits.Administrator)) return true;
+  const current = readCurrentSettingsJson(member.guild?.id);
+  const roles = current.staffRoleIds || settings.staffRoleIds || [];
+  return roles.some((id) => member.roles?.cache?.has(id));
 }
 
 function checkCooldown(userId) {
@@ -66,8 +111,10 @@ function checkCooldown(userId) {
 }
 
 async function sendAuditLog(guild, text) {
-  if (!settings.auditLogChannelId || !guild) return;
-  const ch = await guild.channels.fetch(settings.auditLogChannelId).catch(() => null);
+  const current = readCurrentSettingsJson(guild?.id);
+  const logId = current.auditLogChannelId || settings.auditLogChannelId;
+  if (!logId || !guild) return;
+  const ch = await guild.channels.fetch(logId).catch(() => null);
   if (ch?.isTextBased()) {
     await ch.send({ content: text }).catch(() => {});
   }
@@ -76,29 +123,41 @@ async function sendAuditLog(guild, text) {
 client.once("ready", async () => {
   console.log(`[bot-pricecheck] Online: ${client.user.tag}`);
 
-  if (process.env.SKIP_COMMAND_REGISTER === "true" || !settings.guildId || !settings.token) {
-    return;
-  }
+  const cfg = readCurrentSettingsJson();
+  const validGuildId = /^\d{17,20}$/.test(String(cfg.guildId || "")) ? String(cfg.guildId).trim() : "";
 
-  try {
-    const rest = new REST({ version: "10" }).setToken(settings.token);
-    await rest.put(Routes.applicationGuildCommands(client.user.id, settings.guildId), {
-      body: PRICECHECK_COMMANDS,
-    });
-    console.log("[bot-pricecheck] Slash commands synced.");
-  } catch (err) {
-    console.error("[bot-pricecheck] register commands failed:", err);
+  if (process.env.SKIP_COMMAND_REGISTER !== "true" && settings.token && validGuildId) {
+    try {
+      const rest = new REST({ version: "10" }).setToken(settings.token);
+      await rest.put(Routes.applicationGuildCommands(client.user.id, validGuildId), {
+        body: PRICECHECK_COMMANDS,
+      });
+      console.log("[bot-pricecheck] Slash commands synced.");
+    } catch (err) {
+      console.error("[bot-pricecheck] register commands failed:", err);
+    }
+  } else if (!validGuildId) {
+    console.warn("[bot-pricecheck] Skip command sync: guildId chưa hợp lệ, dùng /price-config trong server để lưu.");
   }
 });
 
 client.on("interactionCreate", async (interaction) => {
   try {
     if (interaction.isChatInputCommand()) {
-      const handled = ["price-panel", "price-reload", "price-history", "price-add"];
+      const handled = ["price-config", "price-panel", "price-reload", "price-history", "price-add"];
       if (!handled.includes(interaction.commandName)) return;
 
       if (!isStaff(interaction.member)) {
-        return interaction.reply({ content: "Chỉ Staff mới dùng được lệnh này.", flags: MessageFlags.Ephemeral });
+        return interaction.reply({ content: "Chỉ Staff/Admin mới dùng được lệnh này.", flags: MessageFlags.Ephemeral });
+      }
+
+      if (interaction.commandName === "price-config") {
+        const draft = readCurrentSettingsJson(interaction.guildId);
+        draftConfigs.set(interaction.user.id, { ...draft });
+        return interaction.reply({
+          ...buildSettingsPanel(draft),
+          flags: MessageFlags.Ephemeral,
+        });
       }
 
       if (interaction.commandName === "price-panel") {
@@ -152,7 +211,80 @@ client.on("interactionCreate", async (interaction) => {
       }
     }
 
+    if (interaction.isChannelSelectMenu() || interaction.isRoleSelectMenu()) {
+      if (!interaction.customId.startsWith("pc_cfg_")) return;
+      if (!isStaff(interaction.member)) {
+        return interaction.reply({ content: "Chỉ Staff/Admin mới được đổi cài đặt.", flags: MessageFlags.Ephemeral });
+      }
+
+      const draft = getDraft(interaction.user.id, interaction.guildId);
+      draft.guildId = interaction.guildId || draft.guildId;
+
+      if (interaction.customId === "pc_cfg_panel_channel") {
+        draft.panelChannelId = interaction.values[0] || "";
+      } else if (interaction.customId === "pc_cfg_log_channel") {
+        draft.auditLogChannelId = interaction.values[0] || "";
+      } else if (interaction.customId === "pc_cfg_staff_roles") {
+        draft.staffRoleIds = interaction.values || [];
+      }
+
+      return interaction.update(buildSettingsPanel(draft));
+    }
+
     if (interaction.isButton()) {
+      if (interaction.customId === "pc_cfg_edit_meta") {
+        if (!isStaff(interaction.member)) {
+          return interaction.reply({ content: "Chỉ Staff/Admin mới được sửa.", flags: MessageFlags.Ephemeral });
+        }
+        const draft = getDraft(interaction.user.id, interaction.guildId);
+        const modal = new ModalBuilder().setCustomId("pc_cfg_modal_meta").setTitle("Sửa Ticket / Màu / Cooldown");
+        const ticketInput = new TextInputBuilder()
+          .setCustomId("ticket_url")
+          .setLabel("Link kênh Ticket")
+          .setStyle(TextInputStyle.Short)
+          .setValue(String(draft.ticketChannelUrl || "https://discord.com"))
+          .setRequired(true);
+        const colorInput = new TextInputBuilder()
+          .setCustomId("embed_color")
+          .setLabel("Màu Embed Hex (VD: #FF7EB6)")
+          .setStyle(TextInputStyle.Short)
+          .setValue(String(draft.embedColor || "#FF7EB6"))
+          .setRequired(true);
+        const cdInput = new TextInputBuilder()
+          .setCustomId("cooldown_sec")
+          .setLabel("Cooldown (giây)")
+          .setStyle(TextInputStyle.Short)
+          .setValue(String(draft.cooldownSeconds ?? 5))
+          .setRequired(true);
+
+        modal.addComponents(
+          new ActionRowBuilder().addComponents(ticketInput),
+          new ActionRowBuilder().addComponents(colorInput),
+          new ActionRowBuilder().addComponents(cdInput)
+        );
+        return interaction.showModal(modal);
+      }
+
+      if (interaction.customId === "pc_cfg_save_github") {
+        if (!isStaff(interaction.member)) {
+          return interaction.reply({ content: "Chỉ Staff/Admin mới được lưu.", flags: MessageFlags.Ephemeral });
+        }
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+        const draft = getDraft(interaction.user.id, interaction.guildId);
+        draft.guildId = interaction.guildId || draft.guildId;
+
+        const res = await saveSettingsToGitHub(
+          draft,
+          `chore(pricecheck): update settings via /price-config by ${interaction.user.tag}`
+        );
+
+        const msg = res.savedGitHub
+          ? "✅ Đã lưu `settings.json` local và đẩy lên GitHub thành công."
+          : `⚠️ Đã lưu local nhưng chưa đẩy GitHub (${res.reason}).`;
+        return interaction.editReply({ content: msg });
+      }
+
       if (!interaction.customId.startsWith("pc_")) return;
 
       const waitSec = checkCooldown(interaction.user.id);
@@ -218,6 +350,22 @@ client.on("interactionCreate", async (interaction) => {
     }
 
     if (interaction.isModalSubmit()) {
+      if (interaction.customId === "pc_cfg_modal_meta") {
+        const draft = getDraft(interaction.user.id, interaction.guildId);
+        draft.guildId = interaction.guildId || draft.guildId;
+        draft.ticketChannelUrl = interaction.fields.getTextInputValue("ticket_url").trim();
+        const hexRaw = interaction.fields.getTextInputValue("embed_color").trim().replace(/^#/, "");
+        draft.embedColor = /^[0-9a-fA-F]{6}$/.test(hexRaw) ? `#${hexRaw.toUpperCase()}` : "#FF7EB6";
+        const cd = Number(interaction.fields.getTextInputValue("cooldown_sec").trim());
+        draft.cooldownSeconds = Number.isFinite(cd) && cd >= 0 ? cd : 5;
+
+        return interaction.reply({
+          ...buildSettingsPanel(draft),
+          content: "Đã cập nhật bản nháp — bấm **Lưu lên GitHub** để ghi file.",
+          flags: MessageFlags.Ephemeral,
+        });
+      }
+
       if (!interaction.customId.startsWith("pc_modal_")) return;
 
       const items = catalogStore.getItems();
