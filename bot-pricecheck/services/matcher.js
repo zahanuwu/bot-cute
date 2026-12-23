@@ -62,15 +62,20 @@ function matchByLink(url, items = []) {
   const raw = String(url || "").trim();
   const q = normalizeText(raw);
   if (!q) return [];
-  const skuMatch = raw.match(/(?:itemSkuId=|sku_id=|\/)(\d{17,20})(?:\b|&|#|$)/i);
-  const sku = skuMatch ? skuMatch[1] : "";
+  const skuMatch = raw.match(/(?:itemSkuId|sku_id|skuId|sku)[=:/-]?(\d{15,22})|\/(\d{17,20})(?:[/?#&]|$)/i);
+  const sku = (skuMatch && (skuMatch[1] || skuMatch[2])) || "";
+  const hashMatch = raw.match(/[0-9a-f]{32}/i);
+  const hash = hashMatch ? hashMatch[0].toLowerCase() : "";
   return items
     .map((item) => {
+      if (!item) return { item, score: 0 };
       const idNorm = normalizeText(item.id);
+      const nameNorm = normalizeText(item.name);
       const img = normalizeText(item.imageUrl || item.url);
       const urls = Array.isArray(item.urls) ? item.urls.map(normalizeText) : [];
       let score = 0;
-      if (sku && (idNorm.includes(sku) || normalizeText(item.name).includes(sku))) score = 0.98;
+      if (sku && (idNorm.includes(sku) || nameNorm.includes(sku))) score = 0.98;
+      else if (hash && (idNorm.includes(hash) || img.includes(hash) || urls.some((u) => u.includes(hash)))) score = 0.96;
       else if (img && (img === q || img.includes(q) || q.includes(img))) score = 0.95;
       else if (urls.some((u) => u && (u === q || u.includes(q) || q.includes(u)))) score = 0.95;
       return { item, score };

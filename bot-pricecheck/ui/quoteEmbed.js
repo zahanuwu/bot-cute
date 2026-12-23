@@ -36,7 +36,13 @@ function resolveThumb(item) {
     Array.isArray(item?.urls) ? item.urls[0] : "",
     /^https?:\/\/cdn\.discordapp\.com\//i.test(String(item?.url || "")) ? item.url : "",
   ];
-  const hit = candidates.find((u) => typeof u === "string" && /^https?:\/\//i.test(u.trim()));
+  const hit = candidates.find((u) => {
+    if (typeof u !== "string") return false;
+    const t = u.trim();
+    if (!/^https?:\/\//i.test(t)) return false;
+    if (/\/attachments\/example\//i.test(t)) return false;
+    return true;
+  });
   return hit ? hit.trim() : "";
 }
 
