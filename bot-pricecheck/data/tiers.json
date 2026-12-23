@@ -1,21 +1,242 @@
 {
   "tiers": {
-    "1": { "baseNitro": 66000, "baseNoNitro": 79000, "nitro": { "log": 25000, "giftLink": 38000, "giftAcc": 45000 }, "noNitro": { "log": 35000, "giftLink": 38000, "giftAcc": 50000 } },
-    "2": { "baseNitro": 79000, "baseNoNitro": 105000, "nitro": { "log": 35000, "giftLink": 45000, "giftAcc": 50000 }, "noNitro": { "log": 65000, "giftLink": 45000, "giftAcc": 73000 } },
-    "3": { "baseNitro": 92000, "baseNoNitro": 118000, "nitro": { "log": 45000, "giftLink": 55000, "giftAcc": 60000 }, "noNitro": { "log": 75000, "giftLink": 55000, "giftAcc": 85000 } },
-    "4": { "baseNitro": 105000, "baseNoNitro": 131000, "nitro": { "log": 65000, "giftLink": 63000, "giftAcc": 73000 }, "noNitro": { "log": 80000, "giftLink": 63000, "giftAcc": 90000 } },
-    "5": { "baseNitro": 118000, "baseNoNitro": 136000, "nitro": { "log": 75000, "giftLink": 73000, "giftAcc": 85000 }, "noNitro": { "log": 90000, "giftLink": 73000, "giftAcc": 93000 } },
-    "6": { "baseNitro": 131000, "baseNoNitro": 146000, "nitro": { "log": 80000, "giftLink": 85000, "giftAcc": 90000 }, "noNitro": { "log": 95000, "giftLink": 85000, "giftAcc": null } },
-    "7": { "baseNitro": 136000, "baseNoNitro": 170000, "nitro": { "log": 105000, "giftLink": null, "giftAcc": 93000 }, "noNitro": { "log": null, "giftLink": null, "giftAcc": null } },
-    "8": { "baseNitro": 146000, "baseNoNitro": 189000, "nitro": { "log": 135000, "giftLink": 110000, "giftAcc": null }, "noNitro": { "log": null, "giftLink": 110000, "giftAcc": null } },
-    "9": { "baseNitro": 146000, "baseNoNitro": 205000, "nitro": { "log": 135000, "giftLink": 110000, "giftAcc": null }, "noNitro": { "log": null, "giftLink": 110000, "giftAcc": null } },
-    "10": { "baseNitro": 155000, "baseNoNitro": 220000, "nitro": { "log": null, "giftLink": null, "giftAcc": null }, "noNitro": { "log": null, "giftLink": null, "giftAcc": null } },
-    "11": { "baseNitro": 189000, "baseNoNitro": 250000, "nitro": { "log": null, "giftLink": null, "giftAcc": null }, "noNitro": { "log": null, "giftLink": null, "giftAcc": null } },
-    "12": { "baseNitro": 205000, "baseNoNitro": 269000, "nitro": { "log": 100000, "giftLink": 110000, "giftAcc": null }, "noNitro": { "log": 140000, "giftLink": 110000, "giftAcc": null } },
-    "13": { "baseNitro": 220000, "baseNoNitro": 319000, "nitro": { "log": null, "giftLink": 150000, "giftAcc": null }, "noNitro": { "log": null, "giftLink": 150000, "giftAcc": null } },
-    "14": { "baseNitro": 300000, "baseNoNitro": 399000, "nitro": { "log": null, "giftLink": 210000, "giftAcc": null }, "noNitro": { "log": null, "giftLink": 210000, "giftAcc": null } },
-    "15": { "baseNitro": 300000, "baseNoNitro": 430000, "nitro": { "log": null, "giftLink": 210000, "giftAcc": null }, "noNitro": { "log": null, "giftLink": 210000, "giftAcc": null } },
-    "16": { "baseNitro": 349000, "baseNoNitro": 495000, "nitro": { "log": 240000, "giftLink": null, "giftAcc": null }, "noNitro": { "log": 285000, "giftLink": null, "giftAcc": null } },
-    "17": { "baseNitro": 415000, "baseNoNitro": 560000, "nitro": { "log": 260000, "giftLink": 290000, "giftAcc": null }, "noNitro": { "log": 260000, "giftLink": 290000, "giftAcc": null } }
+    "1": {
+      "baseNitro": 66000,
+      "baseNoNitro": 79000,
+      "nitro": {
+        "log": 25000,
+        "giftLink": 38000,
+        "giftAcc": 45000
+      },
+      "noNitro": {
+        "log": 35000,
+        "giftLink": 38000,
+        "giftAcc": 50000
+      }
+    },
+    "2": {
+      "baseNitro": 79000,
+      "baseNoNitro": 105000,
+      "nitro": {
+        "log": 35000,
+        "giftLink": 45000,
+        "giftAcc": 50000
+      },
+      "noNitro": {
+        "log": 65000,
+        "giftLink": 45000,
+        "giftAcc": 73000
+      }
+    },
+    "3": {
+      "baseNitro": 92000,
+      "baseNoNitro": 118000,
+      "nitro": {
+        "log": 45000,
+        "giftLink": 55000,
+        "giftAcc": 60000
+      },
+      "noNitro": {
+        "log": 75000,
+        "giftLink": 55000,
+        "giftAcc": 85000
+      }
+    },
+    "4": {
+      "baseNitro": 105000,
+      "baseNoNitro": 131000,
+      "nitro": {
+        "log": 65000,
+        "giftLink": 63000,
+        "giftAcc": 73000
+      },
+      "noNitro": {
+        "log": 80000,
+        "giftLink": 63000,
+        "giftAcc": 90000
+      }
+    },
+    "5": {
+      "baseNitro": 118000,
+      "baseNoNitro": 136000,
+      "nitro": {
+        "log": 75000,
+        "giftLink": 73000,
+        "giftAcc": 85000
+      },
+      "noNitro": {
+        "log": 90000,
+        "giftLink": 73000,
+        "giftAcc": 93000
+      }
+    },
+    "6": {
+      "baseNitro": 131000,
+      "baseNoNitro": 146000,
+      "nitro": {
+        "log": 80000,
+        "giftLink": 85000,
+        "giftAcc": 90000
+      },
+      "noNitro": {
+        "log": 95000,
+        "giftLink": 85000,
+        "giftAcc": 110000
+      }
+    },
+    "7": {
+      "baseNitro": 136000,
+      "baseNoNitro": 170000,
+      "nitro": {
+        "log": 105000,
+        "giftLink": 85000,
+        "giftAcc": 93000
+      },
+      "noNitro": {
+        "log": 95000,
+        "giftLink": 85000,
+        "giftAcc": 134000
+      }
+    },
+    "8": {
+      "baseNitro": 146000,
+      "baseNoNitro": 189000,
+      "nitro": {
+        "log": 135000,
+        "giftLink": 110000,
+        "giftAcc": 113000
+      },
+      "noNitro": {
+        "log": 95000,
+        "giftLink": 110000,
+        "giftAcc": 153000
+      }
+    },
+    "9": {
+      "baseNitro": 146000,
+      "baseNoNitro": 205000,
+      "nitro": {
+        "log": 135000,
+        "giftLink": 110000,
+        "giftAcc": 113000
+      },
+      "noNitro": {
+        "log": 103000,
+        "giftLink": 110000,
+        "giftAcc": 169000
+      }
+    },
+    "10": {
+      "baseNitro": 155000,
+      "baseNoNitro": 220000,
+      "nitro": {
+        "log": 135000,
+        "giftLink": 110000,
+        "giftAcc": 122000
+      },
+      "noNitro": {
+        "log": 118000,
+        "giftLink": 110000,
+        "giftAcc": 184000
+      }
+    },
+    "11": {
+      "baseNitro": 189000,
+      "baseNoNitro": 250000,
+      "nitro": {
+        "log": 135000,
+        "giftLink": 129000,
+        "giftAcc": 156000
+      },
+      "noNitro": {
+        "log": 148000,
+        "giftLink": 132000,
+        "giftAcc": 214000
+      }
+    },
+    "12": {
+      "baseNitro": 205000,
+      "baseNoNitro": 269000,
+      "nitro": {
+        "log": 135000,
+        "giftLink": 129000,
+        "giftAcc": 172000
+      },
+      "noNitro": {
+        "log": 148000,
+        "giftLink": 132000,
+        "giftAcc": 233000
+      }
+    },
+    "13": {
+      "baseNitro": 220000,
+      "baseNoNitro": 319000,
+      "nitro": {
+        "log": 163000,
+        "giftLink": 150000,
+        "giftAcc": 187000
+      },
+      "noNitro": {
+        "log": 217000,
+        "giftLink": 150000,
+        "giftAcc": 283000
+      }
+    },
+    "14": {
+      "baseNitro": 300000,
+      "baseNoNitro": 399000,
+      "nitro": {
+        "log": 243000,
+        "giftLink": 210000,
+        "giftAcc": 267000
+      },
+      "noNitro": {
+        "log": 297000,
+        "giftLink": 210000,
+        "giftAcc": 363000
+      }
+    },
+    "15": {
+      "baseNitro": 300000,
+      "baseNoNitro": 430000,
+      "nitro": {
+        "log": 243000,
+        "giftLink": 210000,
+        "giftAcc": 267000
+      },
+      "noNitro": {
+        "log": 328000,
+        "giftLink": 210000,
+        "giftAcc": 394000
+      }
+    },
+    "16": {
+      "baseNitro": 349000,
+      "baseNoNitro": 495000,
+      "nitro": {
+        "log": 243000,
+        "giftLink": 289000,
+        "giftAcc": 316000
+      },
+      "noNitro": {
+        "log": 328000,
+        "giftLink": 377000,
+        "giftAcc": 459000
+      }
+    },
+    "17": {
+      "baseNitro": 415000,
+      "baseNoNitro": 560000,
+      "nitro": {
+        "log": 260000,
+        "giftLink": 290000,
+        "giftAcc": 382000
+      },
+      "noNitro": {
+        "log": 328000,
+        "giftLink": 377000,
+        "giftAcc": 524000
+      }
+    }
   }
 }
