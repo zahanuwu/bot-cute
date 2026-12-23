@@ -5,6 +5,7 @@ function runBot(dir, customPort) {
   if (customPort) botEnv.PORT = String(customPort);
 
   const p = spawn("node", ["index.js"], { cwd: dir, stdio: "inherit", env: botEnv });
+  p.on("error", (err) => console.error(dir + " spawn error:", err.message));
   p.on("exit", (code) => {
     console.log(dir + " exited with " + code + ", restarting...");
     setTimeout(() => runBot(dir, customPort), 3000);
