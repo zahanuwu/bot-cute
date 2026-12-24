@@ -70,7 +70,9 @@ function buildQuoteResponse(matches, modeLabel, tiers = []) {
   const top = matches[0];
   const item = top.item || top;
   const tierObj =
-    typeof item.tier === "number" ? tiers.find((t) => t.tier === item.tier || t.id === item.tier) : null;
+    typeof item.tier === "number" ?
+      (Array.isArray(tiers) ? tiers : Object.entries(tiers || {}).map(([k, v]) => ({ tier: Number(k), id: Number(k), ...(v || {}) })))
+        .find((t) => t.tier === item.tier || t.id === item.tier) : null;
   const prices = item.prices || tierObj?.prices || {};
   const decorName = cleanDecorName(item);
   const itemLink = resolveItemLink(item);
