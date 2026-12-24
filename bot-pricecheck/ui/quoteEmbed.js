@@ -35,7 +35,7 @@ function resolveItemLink(item) {
   for (const raw of candidates) {
     if (typeof raw !== "string") continue;
     const u = raw.trim();
-    if (/^https:///i.test(u)) return u;
+    if (/^https:\/\//i.test(u)) return u;
   }
   return null;
 }
@@ -87,8 +87,8 @@ function buildQuoteResponse(matches, modeLabel, tiers = []) {
   const itemLink = resolveItemLink(item);
   const thumbUrl = resolveThumb(item);
   const { baseNitro, baseNoNitro } = resolveBasePrices(item, tierObj);
-  const baseNitroLine = `> ? Gi? g?c (C? Nitro): **${formatBaseVnd(baseNitro)}**`;
-  const baseNoNitroLine = `> ? Gi? g?c (Kh?ng Nitro): **${formatBaseVnd(baseNoNitro)}**`;
+  const baseNitroLine = `> \u00b7 Gi\u00e1 g\u1ed1c (C\u00f3 Nitro): **${formatBaseVnd(baseNitro)}**`;
+  const baseNoNitroLine = `> \u00b7 Gi\u00e1 g\u1ed1c (Kh\u00f4ng Nitro): **${formatBaseVnd(baseNoNitro)}**`;
 
   const desc = [
     `\u0b68\u0b67\u30fb**${decorName.toUpperCase()}**`,
