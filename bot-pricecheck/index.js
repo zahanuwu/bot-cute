@@ -445,9 +445,9 @@ client.on("interactionCreate", async (interaction) => {
         }
         const res = await fetch(attachment.url);
         const buf = Buffer.from(await res.arrayBuffer());
-        const matches = await matchByImageBuffer(buf, catalogStore.getItems());
+        let matches = await matchByImageBuffer(buf, catalogStore.getItems());
         if (typeof visionPickCandidateMulti === 'function' && (!matches || matches.length === 0 || (matches[0]?.dist ?? 99) >= Number(process.env.VISION_MIN_DIST || 14))) {
-          const pool = (matches && matches.length ? matches : items.slice(0, 8));
+          const pool = (matches && matches.length ? matches : catalogStore.getItems().slice(0, 8));
           const picked = await visionPickCandidateMulti(buf, pool).catch(() => null);
           if (picked?.candidate) {
             const chosen = picked.candidate.item || picked.candidate;
@@ -516,7 +516,15 @@ client.on("messageCreate", async (message) => {
     const buf = Buffer.from(await res.arrayBuffer());
     const items = catalogStore.getItems();
     const tiers = catalogStore.getTiers();
-    const matches = await matchByImageBuffer(buf, items);
+    let matches = await matchByImageBuffer(buf, items);
+    if (typeof visionPickCandidateMulti === 'function' && (!matches || matches.length === 0 || (matches[0]?.dist ?? 99) >= Number(process.env.VISION_MIN_DIST || 14))) {
+      const pool519 = (matches && matches.length ? matches : items.slice(0, 8));
+      const picked = await visionPickCandidateMulti(buf, pool519).catch(() => null);
+      if (picked?.candidate) {
+        const chosen = picked.candidate.item || picked.candidate;
+        matches = [chosen, ...matches.filter((m) => (m?.id || m?.skuId) !== (chosen?.id || chosen?.skuId))].slice(0, 5);
+      }
+    }
 
     if (!matches || matches.length === 0) {
       const phash = await computeAHash(buf).catch(() => "");
