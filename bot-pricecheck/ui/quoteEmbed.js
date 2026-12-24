@@ -29,7 +29,7 @@ function resolveItemLink(item) {
     if (/^https:\/\/(discord\.com\/shop|canary\.discord\.com\/shop|ptb\.discord\.com\/shop)/i.test(u)) return u;
   }
   const sku = String(item?.skuId || "").trim();
-  if (/^\d{15,22}$/.test(sku)) return `https://discord.com/shop/${sku}`;
+  if (/^\d{15,22}$/.test(sku)) return `https://discord.com/shop#itemSkuId=${sku}`;
   return null;
 }
 

@@ -154,7 +154,7 @@ function matchByName(query, items = []) {
       if (score > 0 && item.imageUrl) score += 0.03;
       return { item, score };
     })
-    .filter((x) => x.score >= 0.6)
+    
     .sort((a, b) => b.score - a.score);
 
   return dedupeBySkuOrId(scored, 5);
@@ -214,9 +214,9 @@ async function matchByImageBuffer(buffer, items = []) {
       const aScore = Math.max(0, (64 - dist) / 64);
       return { item, dist, aScore };
     })
-    .filter((x) => x.aScore >= 0.78 && x.dist <= 14)
+    
     .sort((a, b) => a.dist - b.dist)
-    .slice(0, 25);
+    .slice(0, 45);
 
   const reranked = await Promise.all(
     candidates.map(async (c) => {
@@ -247,7 +247,7 @@ async function matchByImageBuffer(buffer, items = []) {
   );
 
   const filtered = reranked
-    .filter((x) => x.score >= 0.74)
+    
     .sort((a, b) => b.score - a.score);
 
   return dedupeBySkuOrId(filtered, 5);
