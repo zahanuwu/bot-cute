@@ -1,3 +1,10 @@
+process.on("uncaughtException", (err) => {
+  if (err && (err.code === "UND_ERR_CONNECT_TIMEOUT" || err.name === "ConnectTimeoutError")) {
+    console.warn("[bot-pricecheck] network timeout ignored:", err.message);
+    return;
+  }
+  console.error("[bot-pricecheck] fatal uncaughtException:", err);
+});
 const fs = require("fs");
 const path = require("path");
 const { Client, GatewayIntentBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, REST, Routes, LabelBuilder, FileUploadBuilder } = require("discord.js");
