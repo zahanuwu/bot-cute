@@ -214,7 +214,7 @@ async function matchByImageBuffer(buffer, items = []) {
       const aScore = Math.max(0, (64 - dist) / 64);
       return { item, dist, aScore };
     })
-    .filter((x) => x.aScore >= 0.65)
+    .filter((x) => x.aScore >= 0.78 && x.dist <= 14)
     .sort((a, b) => a.dist - b.dist)
     .slice(0, 25);
 
@@ -247,7 +247,7 @@ async function matchByImageBuffer(buffer, items = []) {
   );
 
   const filtered = reranked
-    .filter((x) => x.score >= 0.65)
+    .filter((x) => x.score >= 0.74)
     .sort((a, b) => b.score - a.score);
 
   return dedupeBySkuOrId(filtered, 5);
