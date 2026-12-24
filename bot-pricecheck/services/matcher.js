@@ -250,6 +250,12 @@ async function matchByImageBuffer(buffer, items = []) {
     
     .sort((a, b) => b.score - a.score);
 
+    console.log('[matcher-debug] top5:', filtered.slice(0, 5).map((x) => ({
+    id: x.item?.id,
+    skuId: x.item?.skuId,
+    dist: x.dist,
+    score: Number((x.score || 0).toFixed(3)),
+  })));
   return dedupeBySkuOrId(filtered, 5);
 }
 
