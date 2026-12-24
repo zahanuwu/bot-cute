@@ -210,7 +210,11 @@ async function matchByImageBuffer(buffer, items = []) {
   const candidates = items
     .filter((it) => it && it.phash && it.matchable !== false && !it.isCombo)
     .map((item) => {
-      const dist = hammingDistanceHex(aHash, item.phash);
+      const h = String(item.phash || "").toLowerCase();
+      // Ph?t c?c phash b? b?t 1 m?u (qu? nhi?u f ho?c 0 li?n ti?p) g?y h?t nh?m m?i ?nh
+      const ones = [...h].reduce((acc, c) => acc + (parseInt(c, 16) || 0).toString(2).replace(/0/g, "").length, 0);
+      const flatPenalty = (ones <= 8 || ones >= 56) ? 14 : 0;
+      const dist = hammingDistanceHex(aHash, h) + flatPenalty;
       const aScore = Math.max(0, (64 - dist) / 64);
       return { item, dist, aScore };
     })
