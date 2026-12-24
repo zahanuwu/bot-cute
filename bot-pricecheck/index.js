@@ -14,7 +14,7 @@ const settings = require("./config/settings");
 const catalogStore = require("./services/catalogStore");
 const changelogStore = require("./services/changelogStore");
 const { saveSettingsToGitHub } = require("./services/githubSync");
-const { matchByName, matchByLink, matchByImageBuffer, computeAHash } = require("./services/matcher");
+const {matchByName, matchByLink, matchByImageBuffer, computeAHash, visionPickCandidateMulti} = require("./services/matcher");
 
 function extractLinkKeys(raw) {
   const text = String(raw || "").trim();
@@ -446,6 +446,14 @@ client.on("interactionCreate", async (interaction) => {
         const res = await fetch(attachment.url);
         const buf = Buffer.from(await res.arrayBuffer());
         const matches = await matchByImageBuffer(buf, catalogStore.getItems());
+        if (typeof visionPickCandidateMulti === 'function' && (!matches || matches.length === 0 || (matches[0]?.dist ?? 99) >= Number(process.env.VISION_MIN_DIST || 14))) {
+          const pool = (matches && matches.length ? matches : items.slice(0, 8));
+          const picked = await visionPickCandidateMulti(buf, pool).catch(() => null);
+          if (picked?.candidate) {
+            const chosen = picked.candidate.item || picked.candidate;
+            matches = [chosen, ...matches.filter((m) => (m?.id || m?.skuId) !== (chosen?.id || chosen?.skuId))].slice(0, 5);
+          }
+        }
         if (!matches.length && typeof computeAHash === "function" && typeof savePendingHash === "function") {
           const phash = await computeAHash(buf).catch(() => "");
           savePendingHash({
