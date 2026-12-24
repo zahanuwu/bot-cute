@@ -22,21 +22,14 @@ function cleanDecorName(item) {
 }
 
 function resolveItemLink(item) {
-  const candidates = [
-    item?.shopUrl,
-    item?.discordUrl,
-    item?.itemLink,
-    item?.url,
-    Array.isArray(item?.urls) ? item.urls[0] : null,
-    item?.imageUrl,
-    item?.previewUrl,
-    item?.thumbUrl,
-  ];
-  for (const raw of candidates) {
+  const direct = [item?.shopUrl, item?.discordUrl, item?.productUrl, item?.itemLink, item?.url];
+  for (const raw of direct) {
     if (typeof raw !== "string") continue;
     const u = raw.trim();
-    if (/^https:\/\//i.test(u)) return u;
+    if (/^https:\/\/(discord\.com\/shop|canary\.discord\.com\/shop|ptb\.discord\.com\/shop)/i.test(u)) return u;
   }
+  const sku = String(item?.skuId || "").trim();
+  if (/^\d{15,22}$/.test(sku)) return `https://discord.com/shop/${sku}`;
   return null;
 }
 

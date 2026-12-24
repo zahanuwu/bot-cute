@@ -16,25 +16,56 @@ const changelogStore = require("./services/changelogStore");
 const { saveSettingsToGitHub } = require("./services/githubSync");
 const { matchByName, matchByLink, matchByImageBuffer, computeAHash } = require("./services/matcher");
 
+function extractLinkKeys(raw) {
+  const text = String(raw || "").trim();
+  const clean = text.split("?")[0].toLowerCase();
+  const skus = [...clean.matchAll(/(\d{16,22})/g)].map((m) => m[1]);
+  const hashes = [...clean.matchAll(/([a-f0-9]{16,32})/gi)].map((m) => m[1].toLowerCase());
+  const slug = clean.split("/").pop() || "";
+  return { clean, skus, hashes, slug };
+}
+function googleLikeRank(query, items) {
+  const q = String(query || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim();
+  const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
+  if (!tokens.length) return [];
+  return (Array.isArray(items) ? items : [])
+    .map((it) => {
+      if (!it) return null;
+      const name = String(it.displayName || it.name || it.id || "").toLowerCase();
+      const aliases = Array.isArray(it.aliases) ? it.aliases.join(" ").toLowerCase() : "";
+      const cat = String(it.category || "").toLowerCase();
+      let score = 0;
+      if (name === q) score += 100;
+      if (name.includes(q)) score += 45;
+      for (const t of tokens) {
+        if (name.includes(t)) score += 14;
+        else if (aliases.includes(t)) score += 10;
+        else if (cat.includes(t)) score += 5;
+      }
+      if (it.isCombo) score -= 8;
+      return score > 0 ? { it, score } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5)
+    .map((x) => x.it);
+}
 function matchLinkWithFallback(rawUrl, catalogItems, primaryMatches) {
   if (Array.isArray(primaryMatches) && primaryMatches.length > 0) return primaryMatches;
-  const text = String(rawUrl || "").trim();
-  if (!text) return [];
-  const clean = text.split("?")[0].toLowerCase();
-  const skuMatch = clean.match(/(\d{16,20})/);
-  const hashMatch = clean.match(/([a-f0-9]{16,32})/i);
-  const sku = skuMatch ? skuMatch[1] : null;
-  const hash = hashMatch ? hashMatch[1].toLowerCase() : null;
+  const { clean, skus, hashes, slug } = extractLinkKeys(rawUrl);
+  if (!clean) return [];
   const list = Array.isArray(catalogItems) ? catalogItems : [];
-  return list.filter((it) => {
+  const direct = list.filter((it) => {
     if (!it) return false;
-    const hay = [it.id, it.skuId, it.url, it.imageUrl, ...(Array.isArray(it.urls) ? it.urls : [])]
+    const hay = [it.id, it.skuId, it.shopUrl, it.discordUrl, it.url, it.imageUrl, ...(Array.isArray(it.urls) ? it.urls : [])]
       .filter(Boolean).join(" ").toLowerCase();
     if (hay.includes(clean)) return true;
-    if (sku && String(it.skuId || it.id || "").includes(sku)) return true;
-    if (hash && hay.includes(hash)) return true;
+    if (skus.some((s) => String(it.skuId || it.id || "").includes(s))) return true;
+    if (hashes.some((h) => hay.includes(h))) return true;
     return false;
   }).slice(0, 5);
+  if (direct.length) return direct;
+  return googleLikeRank(slug.replace(/[-_]+/g, " "), list);
 }
 const { buildPanelMessage } = require("./ui/panel");
 const { buildQuoteResponse } = require("./ui/quoteEmbed");
