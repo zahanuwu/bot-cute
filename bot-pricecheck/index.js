@@ -15,6 +15,27 @@ const catalogStore = require("./services/catalogStore");
 const changelogStore = require("./services/changelogStore");
 const { saveSettingsToGitHub } = require("./services/githubSync");
 const { matchByName, matchByLink, matchByImageBuffer, computeAHash } = require("./services/matcher");
+
+function matchLinkWithFallback(rawUrl, catalogItems, primaryMatches) {
+  if (Array.isArray(primaryMatches) && primaryMatches.length > 0) return primaryMatches;
+  const text = String(rawUrl || "").trim();
+  if (!text) return [];
+  const clean = text.split("?")[0].toLowerCase();
+  const skuMatch = clean.match(/(\d{16,20})/);
+  const hashMatch = clean.match(/([a-f0-9]{16,32})/i);
+  const sku = skuMatch ? skuMatch[1] : null;
+  const hash = hashMatch ? hashMatch[1].toLowerCase() : null;
+  const list = Array.isArray(catalogItems) ? catalogItems : [];
+  return list.filter((it) => {
+    if (!it) return false;
+    const hay = [it.id, it.skuId, it.url, it.imageUrl, ...(Array.isArray(it.urls) ? it.urls : [])]
+      .filter(Boolean).join(" ").toLowerCase();
+    if (hay.includes(clean)) return true;
+    if (sku && String(it.skuId || it.id || "").includes(sku)) return true;
+    if (hash && hay.includes(hash)) return true;
+    return false;
+  }).slice(0, 5);
+}
 const { buildPanelMessage } = require("./ui/panel");
 const { buildQuoteResponse } = require("./ui/quoteEmbed");
 const { buildSettingsPanel } = require("./ui/settingsPanel");
@@ -411,7 +432,7 @@ client.on("interactionCreate", async (interaction) => {
       }
       if (interaction.customId === "pc_modal_link") {
         const url = interaction.fields.getTextInputValue("query_link");
-        const matches = matchByLink(url, items);
+        const matches = matchLinkWithFallback(url, items, matchByLink(url, items));
         await sendAuditLog(interaction.guild, `🔗 <@${interaction.user.id}> tìm link: ${url}`);
         return interaction.reply({
           ...buildQuoteResponse(matches, "link", tiers),

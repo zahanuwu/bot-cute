@@ -22,13 +22,22 @@ function cleanDecorName(item) {
 }
 
 function resolveItemLink(item) {
-  const skuMatch = String(item?.skuId || "").match(/(\d{15,22})/) || String(item?.id || "").match(/(\d{15,22})/);
-  if (skuMatch) return `https://discord.com/shop#itemSkuId=${skuMatch[1]}`;
-  const direct = String(item?.url || "").trim();
-  if (/^https?:\/\/(?:www\.)?discord\.com\/shop/i.test(direct)) return direct;
-  const m = direct.match(/(?:itemSkuId|sku_id|skuId)[=:/-]?(\d{15,22})/i);
-  if (m) return `https://discord.com/shop#itemSkuId=${m[1]}`;
-  return "";
+  const candidates = [
+    item?.shopUrl,
+    item?.discordUrl,
+    item?.itemLink,
+    item?.url,
+    Array.isArray(item?.urls) ? item.urls[0] : null,
+    item?.imageUrl,
+    item?.previewUrl,
+    item?.thumbUrl,
+  ];
+  for (const raw of candidates) {
+    if (typeof raw !== "string") continue;
+    const u = raw.trim();
+    if (/^https:///i.test(u)) return u;
+  }
+  return null;
 }
 
 function resolveThumb(item) {
