@@ -30,10 +30,12 @@ const {
   GatewayIntentBits,
   SlashCommandBuilder,
   PermissionFlagsBits,
+  MessageFlags,
   REST,
   Routes,
 } = loadDiscordJs();
 
+const EPHEMERAL_FLAG = MessageFlags?.Ephemeral ?? 64;
 const TOKEN = process.env.DISCORD_TOKEN || process.env.BOT_TOKEN;
 const GUILD_ID = process.env.GUILD_ID;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -55,6 +57,27 @@ const cmd = new SlashCommandBuilder()
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
 });
+
+client.on("error", (err) => {
+  console.error("[bot-bulkrole] Client err:", err?.message || err);
+});
+
+async function fetchMembersSafe(guild, retries = 4) {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      return await guild.members.fetch();
+    } catch (err) {
+      const retrySec = Number(err?.data?.retry_after || 3);
+      const isOpcode8 = err?.code === "GatewayRateLimitError" || err?.data?.opcode === 8;
+      if (!isOpcode8 || attempt === retries) throw err;
+      const waitMs = Math.ceil(retrySec * 1000) + 1200 * attempt;
+      console.warn(
+        `[bot-bulkrole] Opcode 8 rate limit, đợi ${waitMs}ms rồi thử lại (${attempt}/${retries})`
+      );
+      await sleep(waitMs);
+    }
+  }
+}
 
 client.once("clientReady", async () => {
   console.log(`[bot-bulkrole] Online: ${client.user.tag}`);
@@ -87,12 +110,22 @@ client.on("interactionCreate", async (i) => {
   ) {
     return i.reply({
       content: "Thiếu quyền Manage Roles hoặc role cao hơn bot.",
-      ephemeral: true,
+      flags: EPHEMERAL_FLAG,
     });
   }
 
-  await i.deferReply({ ephemeral: true });
-  const members = await i.guild.members.fetch();
+  await i.deferReply({ flags: EPHEMERAL_FLAG });
+
+  let members;
+  try {
+    members = await fetchMembersSafe(i.guild);
+  } catch (err) {
+    console.error("[bot-bulkrole] fetchMembers err:", err?.message || err);
+    return i.editReply("Không lấy được danh sách member do rate limit opcode 8, thử lại sau ít phút.").catch(
+      () => {}
+    );
+  }
+
   let targets = [...members.values()].filter((m) => {
     if (m.user.bot || m.roles.cache.has(targetRole.id)) return false;
     if (lacksRole && m.roles.cache.has(lacksRole.id)) return false;
