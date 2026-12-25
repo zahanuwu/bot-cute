@@ -13,15 +13,11 @@ function loadDiscordJs() {
     "/opt/render/project/src/node_modules/discord.js",
     "/opt/render/project/node_modules/discord.js",
   ];
-
-  for (const candidate of candidates) {
+  for (const c of candidates) {
     try {
-      if (candidate === "discord.js" || fs.existsSync(candidate)) {
-        return require(candidate);
-      }
+      if (c === "discord.js" || fs.existsSync(c)) return require(c);
     } catch (_) {}
   }
-
   throw new Error("Cannot resolve discord.js");
 }
 
@@ -37,11 +33,9 @@ const {
 
 const EPHEMERAL_FLAG = MessageFlags?.Ephemeral ?? 64;
 const TOKEN = process.env.DISCORD_TOKEN || process.env.BOT_TOKEN;
-const GUILD_ID = process.env.GUILD_ID;
+const GUILD_ID = process.env.GUILD_ID || "1583123655456456769";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-const parseDate = (s) =>
-  s && !Number.isNaN(Date.parse(s.trim())) ? Date.parse(s.trim()) : null;
+const parseDate = (s) => (s && !Number.isNaN(Date.parse(s.trim())) ? Date.parse(s.trim()) : null);
 
 const cmd = new SlashCommandBuilder()
   .setName("bulk-role-give")
@@ -54,9 +48,7 @@ const cmd = new SlashCommandBuilder()
   .addIntegerOption((o) => o.setName("limit").setDescription("Giới hạn (0 = hết)").setMinValue(0))
   .addBooleanOption((o) => o.setName("dry-run").setDescription("Đếm trước (mặc định true)"));
 
-const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
-});
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
 
 client.on("error", (err) => {
   console.error("[bot-bulkrole] Client err:", err?.message || err);
@@ -70,11 +62,7 @@ async function fetchMembersSafe(guild, retries = 4) {
       const retrySec = Number(err?.data?.retry_after || 3);
       const isOpcode8 = err?.code === "GatewayRateLimitError" || err?.data?.opcode === 8;
       if (!isOpcode8 || attempt === retries) throw err;
-      const waitMs = Math.ceil(retrySec * 1000) + 1200 * attempt;
-      console.warn(
-        `[bot-bulkrole] Opcode 8 rate limit, đợi ${waitMs}ms rồi thử lại (${attempt}/${retries})`
-      );
-      await sleep(waitMs);
+      await sleep(Math.ceil(retrySec * 1000) + 1200 * attempt);
     }
   }
 }
@@ -82,13 +70,12 @@ async function fetchMembersSafe(guild, retries = 4) {
 client.once("clientReady", async () => {
   console.log(`[bot-bulkrole] Online: ${client.user.tag}`);
   const rest = new REST({ version: "10" }).setToken(TOKEN);
-  const body = [cmd.toJSON()];
   const route = GUILD_ID
     ? Routes.applicationGuildCommands(client.user.id, GUILD_ID)
     : Routes.applicationCommands(client.user.id);
 
   await rest
-    .put(route, { body })
+    .put(route, { body: [cmd.toJSON()] })
     .then(() => console.log("[bot-bulkrole] Registered /bulk-role-give"))
     .catch((e) => console.error("[bot-bulkrole] Register err:", e));
 });
@@ -104,14 +91,8 @@ client.on("interactionCreate", async (i) => {
   const dryRun = i.options.getBoolean("dry-run") ?? true;
 
   const me = i.guild.members.me ?? (await i.guild.members.fetchMe());
-  if (
-    !me.permissions.has(PermissionFlagsBits.ManageRoles) ||
-    targetRole.position >= me.roles.highest.position
-  ) {
-    return i.reply({
-      content: "Thiếu quyền Manage Roles hoặc role cao hơn bot.",
-      flags: EPHEMERAL_FLAG,
-    });
+  if (!me.permissions.has(PermissionFlagsBits.ManageRoles) || targetRole.position >= me.roles.highest.position) {
+    return i.reply({ content: "Thiếu quyền Manage Roles hoặc role cao hơn bot.", flags: EPHEMERAL_FLAG });
   }
 
   await i.deferReply({ flags: EPHEMERAL_FLAG });
@@ -119,11 +100,8 @@ client.on("interactionCreate", async (i) => {
   let members;
   try {
     members = await fetchMembersSafe(i.guild);
-  } catch (err) {
-    console.error("[bot-bulkrole] fetchMembers err:", err?.message || err);
-    return i.editReply("Không lấy được danh sách member do rate limit opcode 8, thử lại sau ít phút.").catch(
-      () => {}
-    );
+  } catch {
+    return i.editReply("Đang bị rate limit opcode 8, đợi 1–2 phút rồi thử lại.").catch(() => {});
   }
 
   let targets = [...members.values()].filter((m) => {
@@ -138,25 +116,15 @@ client.on("interactionCreate", async (i) => {
     return i.editReply(`Preview: **${targets.length}** member sẽ nhận **${targetRole.name}**.`);
   }
 
-  let ok = 0;
-  let fail = 0;
+  let ok = 0, fail = 0;
   for (let idx = 0; idx < targets.length; idx++) {
-    try {
-      await targets[idx].roles.add(targetRole.id);
-      ok++;
-    } catch {
-      fail++;
-    }
+    try { await targets[idx].roles.add(targetRole.id); ok++; } catch { fail++; }
     await sleep(350);
     if ((idx + 1) % 250 === 0) {
-      i.editReply(
-        `Tiến độ ${targetRole.name}: ${idx + 1}/${targets.length} (ok: ${ok}, lỗi: ${fail})`
-      ).catch(() => {});
+      i.editReply(`Tiến độ ${targetRole.name}: ${idx + 1}/${targets.length} (ok: ${ok}, lỗi: ${fail})`).catch(() => {});
     }
   }
-  i.editReply(`Xong **${targetRole.name}**: ok **${ok}**, lỗi **${fail}** / ${targets.length}.`).catch(
-    () => {}
-  );
+  i.editReply(`Xong **${targetRole.name}**: ok **${ok}**, lỗi **${fail}** / ${targets.length}.`).catch(() => {});
 });
 
 if (!TOKEN) {
