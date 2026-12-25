@@ -62,21 +62,42 @@ client.on("error", (err) => {
   console.error("[bot-bulkrole] Client err:", err?.message || err);
 });
 
-async function fetchMembersSafe(guild, retries = 4) {
-  for (let attempt = 1; attempt <= retries; attempt++) {
+async function fetchMembersSafe(guild) {
+  if (guild.members.cache.size >= 1000) {
+    console.log(`[bot-bulkrole] Dùng cache sẵn có: ${guild.members.cache.size} member`);
+    return guild.members.cache;
+  }
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      return await guild.members.fetch();
+      return await guild.members.fetch({ time: 15000 });
     } catch (err) {
       const retrySec = Number(err?.data?.retry_after || 3);
       const isOpcode8 = err?.code === "GatewayRateLimitError" || err?.data?.opcode === 8;
-      if (!isOpcode8 || attempt === retries) throw err;
-      const waitMs = Math.ceil(retrySec * 1000) + 1200 * attempt;
       console.warn(
-        `[bot-bulkrole] Opcode 8 rate limit, đợi ${waitMs}ms rồi thử lại (${attempt}/${retries})`
+        `[bot-bulkrole] fetchMembers lỗi (${attempt}/2):`,
+        err?.message || err
       );
-      await sleep(waitMs);
+      if (!isOpcode8 || attempt === 2) {
+        console.warn(
+          `[bot-bulkrole] Fallback sang cache: ${guild.members.cache.size} member`
+        );
+        return guild.members.cache;
+      }
+      await sleep(Math.min(Math.ceil(retrySec * 1000) + 1000, 15000));
     }
   }
+
+  return guild.members.cache;
+}
+
+function addRoleWithTimeout(member, roleId, timeoutMs = 10000) {
+  return Promise.race([
+    member.roles.add(roleId, "bulk-role-give"),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Timeout ${timeoutMs}ms`)), timeoutMs)
+    ),
+  ]);
 }
 
 client.once("clientReady", async () => {
@@ -117,15 +138,7 @@ client.on("interactionCreate", async (i) => {
 
   await i.deferReply({ flags: EPHEMERAL_FLAG });
 
-  let members;
-  try {
-    members = await fetchMembersSafe(i.guild);
-  } catch (err) {
-    console.error("[bot-bulkrole] fetchMembers err:", err?.message || err);
-    return i
-      .editReply("Không lấy được danh sách member do rate limit opcode 8, thử lại sau ít phút.")
-      .catch(() => {});
-  }
+  const members = await fetchMembersSafe(i.guild);
 
   let targets = [...members.values()].filter((m) => {
     if (m.user.bot || m.roles.cache.has(targetRole.id)) return false;
@@ -136,28 +149,44 @@ client.on("interactionCreate", async (i) => {
   if (limit > 0) targets = targets.slice(0, limit);
 
   if (dryRun) {
-    return i.editReply(`Preview: **${targets.length}** member sẽ nhận **${targetRole.name}**.`);
+    return i.editReply(
+      `Preview: **${targets.length}** member sẽ nhận **${targetRole.name}** (nguồn: ${members.size} member).`
+    );
   }
 
   let ok = 0;
   let fail = 0;
   for (let idx = 0; idx < targets.length; idx++) {
+    const member = targets[idx];
     try {
-      await targets[idx].roles.add(targetRole.id);
+      await addRoleWithTimeout(member, targetRole.id);
       ok++;
-    } catch {
+    } catch (err) {
       fail++;
+      if (fail <= 10) {
+        console.error(
+          `[bot-bulkrole] roles.add lỗi (${member.id}):`,
+          err?.message || err
+        );
+      }
     }
-    await sleep(350);
+    await sleep(400);
     if ((idx + 1) % 250 === 0) {
+      console.log(
+        `[bot-bulkrole] Tiến độ ${targetRole.name}: ${idx + 1}/${targets.length} (ok=${ok}, fail=${fail})`
+      );
       i.editReply(
         `Tiến độ ${targetRole.name}: ${idx + 1}/${targets.length} (ok: ${ok}, lỗi: ${fail})`
       ).catch(() => {});
     }
   }
-  i.editReply(`Xong **${targetRole.name}**: ok **${ok}**, lỗi **${fail}** / ${targets.length}.`).catch(
-    () => {}
+
+  console.log(
+    `[bot-bulkrole] Xong ${targetRole.name}: ok=${ok}, fail=${fail}/${targets.length}`
   );
+  i.editReply(
+    `Xong **${targetRole.name}**: ok **${ok}**, lỗi **${fail}** / ${targets.length}.`
+  ).catch(() => {});
 });
 
 if (!TOKEN) {
