@@ -1,0 +1,7 @@
+{
+  "name": "bot-bulkrole",
+  "private": true,
+  "dependencies": {
+    "discord.js": "^14.28.1"
+  }
+}
